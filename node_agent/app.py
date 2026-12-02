@@ -7548,7 +7548,7 @@ def _node_channel_display_ids() -> dict[str, int]:
     local_count = len(local_rows)
     result = {key: index for index, (key, _config) in enumerate(local_rows, 1)}
     for key, config in main_rows:
-        base = int(getattr(config, "channel_no", None) or getattr(config, "display_id", None) or 0)
+        base = int(getattr(config, "channel_no", None) or getattr(config, "display_id", None) or 100000)
         result[key] = base + local_count
     return result
 
