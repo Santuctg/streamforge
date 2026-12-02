@@ -1,3 +1,9 @@
+## 14.01 - 2026-12-02
+
+- Added a global, editable Channel No. — one number per channel that is the same everywhere (playlists, Web Player, user panel and Node). Node-local channels keep their own 1..N sequence, with Main numbers offset by the local count.
+- The playlist / user / category drag editors are now read-only views of the global order.
+- Fixed the Node Web Player manager viewer-info checkboxes so the brand-asset-remove toggles keep their native size.
+
 ## 14.00 - 2026-11-18
 
 - Removed the extra visible border from the expanded sidebar bottom buttons (Theme / Change password / Sign out). Full-width sizing from v13.99 is kept.
