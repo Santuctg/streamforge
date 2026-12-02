@@ -1,3 +1,7 @@
+## 14.03 - 2026-12-03
+
+- Fixed an Internal Server Error on the Main Updates page: the new Atom fallback probed saved versions with dict-style access on a list of strings (TypeError). Hardened with a regression contract.
+
 ## 14.02 - 2026-12-02
 
 - The Main update checker now falls back to the GitHub releases Atom feed (and the per-tag API) when the releases list endpoint lags behind a just-published release, so a new release is never hidden from the panel by GitHub-side list lag.

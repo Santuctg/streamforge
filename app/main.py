@@ -9934,7 +9934,7 @@ def _github_latest_release(*, force_refresh: bool = False) -> dict[str, str]:
             for candidate in (title, title.rsplit(" ", 1)[-1]):
                 candidate_version = str(candidate or "").strip().lstrip("v")
                 candidate_key = _release_version_key(candidate_version)
-                if candidate_key and candidate_key > latest_key and candidate_version not in [item["version"] for item in atom_versions]:
+                if candidate_key and candidate_key > latest_key and candidate_version not in atom_versions:
                     atom_versions.append(candidate_version)
         atom_versions.sort(key=_release_version_key, reverse=True)
         for candidate_version in atom_versions:
