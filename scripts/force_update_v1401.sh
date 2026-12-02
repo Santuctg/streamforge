@@ -728,7 +728,7 @@ try:
     from app.config import settings
     from app.main import channel_catalogue_sql_order
     from app.models import Channel
-    catalogue_statement = select(Channel.id).order_by(*channel_catalogue_sql_order())
+    catalogue_statement = select(Channel.id, Channel.channel_no).order_by(*channel_catalogue_sql_order())
     database_url = settings.database_url
 except Exception:
     # Fallback for trees that cannot import the full app: replicate the exact
@@ -742,10 +742,14 @@ with engine.begin() as connection:
         connection.execute(text("ALTER TABLE channels ADD COLUMN channel_no INTEGER"))
         connection.execute(text("CREATE INDEX IF NOT EXISTS ix_channels_channel_no ON channels(channel_no)"))
     if catalogue_statement is not None:
-        backfill_ids = [row[0] for row in connection.execute(catalogue_statement).fetchall()]
+        backfill_ids = [
+            row[0]
+            for row in connection.execute(catalogue_statement).fetchall()
+            if row[1] is None
+        ]
     else:
         backfill_ids = [row[0] for row in connection.execute(text(
-            "SELECT channels.id FROM channels ORDER BY "
+            "SELECT channels.id, channels.channel_no FROM channels WHERE channels.channel_no IS NULL ORDER BY "
             "coalesce("
             "(SELECT catalogue_order_category.sort_order FROM channel_category_links AS catalogue_order_link "
             "JOIN channel_categories AS catalogue_order_category "
