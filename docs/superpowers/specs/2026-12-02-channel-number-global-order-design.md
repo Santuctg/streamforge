@@ -125,12 +125,11 @@ Playlists decide *which* channels they contain, not *where* each one sits.
 
 ### Open questions for the owner (builder review)
 
-1. **Node-local channels.** The Node panel also shows Node-owned channels
-   (`catalog_owner == "local"`) numbered from 1 in its own sequence. How should
-   those get a number so one table does not show two competing sequences?
-   (Recommendation: keep Main-owned numbers global, and assign Node-local
-   channels a separate non-overlapping range, e.g. 90001+. Alternative: main
-   form only, local channels stay as-is.)
+1. **Node-local channels — DECIDED (owner):** on the Node, both the Node's
+   allowed local channels and the Main server's synced channels carry a Channel
+   No. in the same table. Both catalogue owners get a number; Main-owned
+   numbers stay global, Node-local numbers are assigned in the Node's own
+   non-overlapping range so the two sequences never collide.
 2. **Other ordering editors.** Which of these must be neutralized now:
    `category_channels.html` (writes `Channel.sort_order`), `user_form.html`
    (writes `user.playlist_order`), and the Node Web Player's saved playlist
