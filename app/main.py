@@ -9915,6 +9915,56 @@ def _github_latest_release(*, force_refresh: bool = False) -> dict[str, str]:
     if not releases:
         raise ValueError("No verified StreamForge release asset was found on GitHub")
     latest = max(releases, key=lambda item: _release_version_key(item["version"]))
+    # STREAMFORGE_GITHUB_ATOM_FALLBACK_V1402: GitHub's releases LIST endpoint
+    # can lag behind for a long time after a new release is published (seen
+    # 2026-12-02: tag endpoint showed v14.01, list showed only v14.00). The
+    # releases.atom feed is served fresh, so probe it for anything newer than
+    # the list's latest and verify it through the per-tag API endpoint.
+    try:
+        latest_key = _release_version_key(latest.get("version"))
+        atom_request = urllib.request.Request(
+            "https://github.com/Santuctg/streamforge/releases.atom",
+            headers={"Accept": "application/atom+xml", "User-Agent": f"StreamForge-Main/{APP_VERSION}"},
+        )
+        with urllib.request.urlopen(atom_request, timeout=12) as response:
+            atom_body = response.read(2 * 1024 * 1024).decode("utf-8", "replace")
+        atom_versions = []
+        for match in re.finditer(r"<title>([^<]{1,200})</title>", atom_body):
+            title = re.sub(r"\s+", " ", match.group(1)).strip()
+            for candidate in (title, title.rsplit(" ", 1)[-1]):
+                candidate_version = str(candidate or "").strip().lstrip("v")
+                candidate_key = _release_version_key(candidate_version)
+                if candidate_key and candidate_key > latest_key and candidate_version not in [item["version"] for item in atom_versions]:
+                    atom_versions.append(candidate_version)
+        atom_versions.sort(key=_release_version_key, reverse=True)
+        for candidate_version in atom_versions:
+            tag_request = urllib.request.Request(
+                f"https://api.github.com/repos/Santuctg/streamforge/releases/tags/v{candidate_version}",
+                headers={"Accept": "application/vnd.github+json", "User-Agent": f"StreamForge-Main/{APP_VERSION}"},
+            )
+            with urllib.request.urlopen(tag_request, timeout=12) as response:
+                tag_release = json.loads(response.read(2 * 1024 * 1024).decode("utf-8"))
+            if not isinstance(tag_release, dict) or tag_release.get("draft") or tag_release.get("prerelease"):
+                continue
+            asset = next(
+                (entry for entry in list(tag_release.get("assets") or [])
+                 if isinstance(entry, dict) and str(entry.get("name") or "") == f"streamforge-{candidate_version}.zip"),
+                None,
+            )
+            digest = str((asset or {}).get("digest") or "").strip().lower()
+            if not asset or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+                continue
+            latest = {
+                "version": candidate_version,
+                "tag": f"v{candidate_version}",
+                "name": str(tag_release.get("name") or f"StreamForge v{candidate_version}"),
+                "published_at": str(tag_release.get("published_at") or ""),
+                "digest": digest,
+                "url": str(tag_release.get("html_url") or f"https://github.com/Santuctg/streamforge/releases/tag/v{candidate_version}"),
+            }
+            break
+    except (urllib.error.URLError, urllib.error.HTTPError, ValueError, OSError):
+        pass
     with _github_release_cache_lock:
         _github_release_cache["checked_at"] = time.monotonic()
         _github_release_cache["release"] = dict(latest)

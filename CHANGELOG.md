@@ -1,3 +1,7 @@
+## 14.02 - 2026-12-02
+
+- The Main update checker now falls back to the GitHub releases Atom feed (and the per-tag API) when the releases list endpoint lags behind a just-published release, so a new release is never hidden from the panel by GitHub-side list lag.
+
 ## 14.01 - 2026-12-02
 
 - Added a global, editable Channel No. — one number per channel that is the same everywhere (playlists, Web Player, user panel and Node). Node-local channels keep their own 1..N sequence, with Main numbers offset by the local count.
