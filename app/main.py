@@ -3975,6 +3975,27 @@ def assign_channel_categories(channel: Channel, categories: list[ChannelCategory
     channel.category = categories[0] if categories else None
 
 
+def resolve_channel_no(db: Session, raw: str | None, exclude_id: int | None = None) -> int | None:
+    """Global, user-editable Channel No.; blank = next free number from 101."""
+    text_value = str(raw or "").strip()
+    if not text_value:
+        used = {
+            int(row[0]) for row in db.execute(select(Channel.channel_no)).all()
+            if row[0] is not None
+        }
+        candidate = 101
+        while candidate in used:
+            candidate += 1
+        return candidate
+    try:
+        value = int(text_value)
+    except (TypeError, ValueError):
+        raise ValueError("Channel No. must be a whole number")
+    if value < 1 or value > 99999:
+        raise ValueError("Channel No. must be between 1 and 99999")
+    return value
+
+
 def next_channel_sort_order(db: Session, category_id: int | None) -> int:
     if category_id is None:
         current = db.scalar(select(func.max(Channel.sort_order)).where(Channel.category_id.is_(None)))
@@ -11592,7 +11613,10 @@ def channels_page(
     # playlists, and no per-keystroke SQL query is required.
     # STREAMFORGE_MAIN_CHANNEL_LIST_REUSE_V48:
     # Reuse the single already-loaded catalogue for contiguous public display IDs.
-    channel_display_ids = {int(channel.id): 101 + index for index, channel in enumerate(channels)}
+    channel_display_ids = {
+        int(channel.id): int(channel.channel_no or (101 + index))
+        for index, channel in enumerate(channels)
+    }
 
     categories = db.scalars(select(ChannelCategory).order_by(ChannelCategory.sort_order, ChannelCategory.name)).all()
     nodes = db.scalars(select(Node).order_by(Node.node_type, Node.name)).all()
@@ -11872,6 +11896,7 @@ def channel_create(
     request: Request,
     name: str = Form(...),
     slug: str = Form(""),
+    channel_no: str = Form(""),
     input_url: str = Form(""),
     backup_inputs: str = Form(""),
     source_urls: list[str] = Form(default=[]),
@@ -11923,6 +11948,13 @@ def channel_create(
         return render(request, "channel_form.html", db, channel=None, categories=categories, nodes=nodes,
                       node_input_modes={}, node_encoding_profiles={}, error=str(exc), **encoder_template_context())
     final_slug = slugify(slug or name)
+    try:
+        chosen_channel_no = resolve_channel_no(db, channel_no)
+    except ValueError as exc:
+        categories = db.scalars(select(ChannelCategory).order_by(ChannelCategory.sort_order, ChannelCategory.name)).all()
+        nodes = db.scalars(select(Node).where(Node.enabled.is_(True)).order_by(Node.node_type, Node.name)).all()
+        return render(request, "channel_form.html", db, channel=None, categories=categories, nodes=nodes,
+                      node_input_modes={}, node_encoding_profiles={}, error=str(exc), **encoder_template_context())
     if db.scalar(select(Channel).where(Channel.slug == final_slug)):
         categories = db.scalars(select(ChannelCategory).order_by(ChannelCategory.sort_order, ChannelCategory.name)).all()
         nodes = db.scalars(select(Node).where(Node.enabled.is_(True)).order_by(Node.node_type, Node.name)).all()
@@ -11951,7 +11983,7 @@ def channel_create(
         return render(request, "channel_form.html", db, channel=None, categories=categories, nodes=nodes,
                       node_input_modes={}, node_encoding_profiles={}, error=str(exc), **encoder_template_context())
     channel = Channel(
-        name=name.strip(), slug=final_slug, input_url=input_url.strip(), backup_inputs=backup_inputs.strip() or None, active_input_index=0, failback_enabled=as_bool(failback_enabled), failback_interval=max(10, min(3600, int(failback_interval or 30))), dead_input_recovery_interval=max(1, min(1440, int(dead_input_recovery_interval or 30))), logo_url=final_logo, program_id=normalized_program_ids[0] if normalized_program_ids else None, source_program_ids=json.dumps(normalized_program_ids), category=category, sort_order=next_channel_sort_order(db, category.id if category else None), node=assigned_nodes[0], nodes=assigned_nodes, enabled=as_bool(enabled),
+        name=name.strip(), slug=final_slug, input_url=input_url.strip(), backup_inputs=backup_inputs.strip() or None, active_input_index=0, failback_enabled=as_bool(failback_enabled), failback_interval=max(10, min(3600, int(failback_interval or 30))), dead_input_recovery_interval=max(1, min(1440, int(dead_input_recovery_interval or 30))), logo_url=final_logo, program_id=normalized_program_ids[0] if normalized_program_ids else None, source_program_ids=json.dumps(normalized_program_ids), category=category, sort_order=next_channel_sort_order(db, category.id if category else None), channel_no=chosen_channel_no, node=assigned_nodes[0], nodes=assigned_nodes, enabled=as_bool(enabled),
         auto_restart=as_bool(auto_restart), remote_input_mode="source",
         video_codec=normalize_video_codec(video_codec), video_bitrate=video_bitrate.strip(), width=to_int(width),
         height=to_int(height), fps=to_int(fps), preset=preset, audio_codec=audio_codec,
@@ -12002,6 +12034,7 @@ def channel_update(
     request: Request,
     name: str = Form(...),
     slug: str = Form(""),
+    channel_no: str = Form(""),
     input_url: str = Form(""),
     backup_inputs: str = Form(""),
     source_urls: list[str] = Form(default=[]),
@@ -12081,6 +12114,10 @@ def channel_update(
         return render_edit_error(source_error)
 
     final_slug = slugify(slug or name)
+    try:
+        channel.channel_no = resolve_channel_no(db, channel_no, exclude_id=channel.id)
+    except ValueError as exc:
+        return render_edit_error(str(exc))
     duplicate = db.scalar(select(Channel).where(Channel.slug == final_slug, Channel.id != channel_id))
     if duplicate:
         return render_edit_error("Slug already exists")

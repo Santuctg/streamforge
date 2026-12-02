@@ -7,6 +7,7 @@
 <section class="panel form-section"><div class="panel-head"><div><h2>Identity & input</h2><p>FFmpeg-compatible UDP, RTP, HTTP/HLS or SRT input URL. HTTP sources use automatic reconnect.</p></div></div>
 <div class="form-grid identity-form-grid">
 <label>Name<input name="name" value="{{ channel.name if channel else '' }}" required></label>
+<label>Channel No.<input name="channel_no" type="number" min="1" max="99999" value="{{ channel.channel_no if channel and channel.channel_no is not none else '' }}" placeholder="next free"><small class="field-help">Same number in every playlist. Blank = next free number.</small></label>
 <label>Slug<input name="slug" value="{{ channel.slug if channel else '' }}" placeholder="auto-from-name"></label>
 {% set source_urls = [channel.input_url] if channel else [''] %}
 {% set saved_source_program_ids = channel_source_program_ids(channel) if channel else [] %}
