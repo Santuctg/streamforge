@@ -644,6 +644,9 @@ class ChannelConfig(BaseModel):
     hls_segment_override: int | None = None
     # Main catalogue number (101+). Node-local rows calculate their own 1+ ID.
     display_id: int | None = None
+    # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: editable Channel No. synced from
+    # Main; None means the legacy channel_order/display_id fallback applies.
+    channel_no: int | None = None
     # main = synchronized from Main Server; local = created on this Independent Node.
     catalog_owner: str = "main"
 
@@ -691,6 +694,8 @@ class NodeUserChannel(BaseModel):
     categories: list[str] = Field(default_factory=list)
     category_order: int = 100000
     channel_order: int = 100000
+    # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: editable global Channel No.
+    channel_no: int | None = None
     logo_url: str = ""
 
 
@@ -7529,16 +7534,22 @@ def _node_channel_display_ids() -> dict[str, int]:
     """Main rows keep Main 101+ IDs; Node-local rows have an independent 1+ sequence."""
     with manager.lock:
         rows = [(key, runtime.config) for key, runtime in manager.channels.items()]
+    # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: sort by the editable Channel No.
+    # (falling back to display_id) instead of the legacy channel_order.
     order = lambda item: (
         _category_sort_value(item[1].category),
-        int(getattr(item[1], "channel_order", 100000) or 100000),
+        int(getattr(item[1], "channel_no", 0) or getattr(item[1], "display_id", 0) or 100000),
         item[1].name.lower(), item[0],
     )
     main_rows = sorted((item for item in rows if item[1].catalog_owner == "main"), key=order)
     local_rows = sorted((item for item in rows if item[1].catalog_owner == "local"), key=order)
+    # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: numbering rule — local channels get
+    # 1..N, and a Main channel shows its Channel No. offset by N local rows.
+    local_count = len(local_rows)
     result = {key: index for index, (key, _config) in enumerate(local_rows, 1)}
-    for index, (key, config) in enumerate(main_rows, 101):
-        result[key] = int(getattr(config, "display_id", None) or index)
+    for key, config in main_rows:
+        base = int(getattr(config, "channel_no", None) or getattr(config, "display_id", None) or 0)
+        result[key] = base + local_count
     return result
 
 
@@ -7851,7 +7862,8 @@ def _panel_page(user: PanelAccessUser, message: str = "") -> str:
                 manager.channels.items(),
                 key=lambda pair: (
                     _category_sort_value(pair[1].config.category),
-                    int(getattr(pair[1].config, "channel_order", 100000) or 100000),
+                    # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: Channel No. first.
+                    int(getattr(pair[1].config, "channel_no", 0) or getattr(pair[1].config, "display_id", 0) or 100000),
                     pair[1].config.name.lower(),
                 ),
             )
@@ -8067,11 +8079,15 @@ def _node_playlist_channel_catalog() -> list[NodeUserChannel]:
             categories=list(getattr(rt.config, "categories", []) or []),
             category_order=_main_category_order_map().get((rt.config.category or "Uncategorized").strip().lower(), int(rt.config.category_order or 100000)),
             channel_order=int(getattr(rt.config, "channel_order", 100000) or 100000),
+            # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: carry the editable Channel No.
+            channel_no=int(getattr(rt.config, "channel_no", 0) or 0) or None,
             logo_url=rt.config.logo_url or "",
         )
         for rt in runtimes if rt.config.enabled and rt.config.output_type == "hls"
     ]
-    return sorted(items, key=lambda item: (_category_sort_value(item.category), int(item.channel_order or 100000), item.name.lower(), item.key))
+    # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: global order is Channel No.
+    # (falling back to the numbered display id) instead of channel_order.
+    return sorted(items, key=lambda item: (_category_sort_value(item.category), int(item.channel_no or item.stream_id or 100000), item.name.lower(), item.key))
 
 
 def _effective_profile_channels(profile: NodePlaylistConfig) -> list[NodeUserChannel]:
@@ -8863,6 +8879,9 @@ def _resolve_node_user_playlist_selection(
             categories=[str(x) for x in (item.get("categories") or []) if str(x).strip()],
             category_order=(int(item.get("category_order")) if item.get("category_order") is not None else 100000),
             channel_order=(int(item.get("channel_order")) if item.get("channel_order") is not None else 100000),
+            # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: carry Channel No. when Main
+            # includes it in the catalogue snapshot.
+            channel_no=(int(item.get("channel_no")) if item.get("channel_no") is not None else None),
             logo_url=str(item.get("logo_url") or ""),
         )
         for item in selected_items if str(item.get("key") or "").strip()
@@ -11911,69 +11930,32 @@ async def node_panel_stream_user_create(request: Request):
 
 
 def _panel_playlist_order_page(user: PanelAccessUser, target: NodeUserConfig | NodePlaylistConfig, error: str = "", *, profile_mode: bool = False) -> str:
+    # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: the legacy drag editor is removed;
+    # channel order is global (Channel No.) and this page is read-only.
     channels = _effective_profile_channels(target) if profile_mode else _effective_user_channels(target)
     back_url = "/panel/playlists" if profile_mode else "/panel/users"
     display_name = str(getattr(target, "name", "") or getattr(target, "username", "") or ("Playlist" if profile_mode else "Playlist user"))
-    grouped: dict[str, dict[str, Any]] = {}
-    for item in channels:
-        name = (item.category or "Uncategorized").strip() or "Uncategorized"
-        key = name.lower()
-        grouped.setdefault(key, {"name": name, "channels": []})["channels"].append(item)
-    category_items = "".join(
-        f'<li data-category-key="{html.escape(key, quote=True)}"><span><b>{index}</b><span><strong>{html.escape(str(group["name"]))}</strong><small>{len(group["channels"])} channel(s)</small></span></span>'
-        '<span class="actions"><button type="button" data-category-move="up">↑</button><button type="button" data-category-move="down">↓</button></span></li>'
-        for index, (key, group) in enumerate(grouped.items(), 1)
-    ) or '<li class="empty">No categories are available.</li>'
-    channel_groups = "".join(
-        '<section class="order-group" data-channel-group="' + html.escape(key, quote=True) + '">'
-        f'<header><b>{html.escape(str(group["name"]))}</b><small>{len(group["channels"])} channel(s)</small></header><ol class="order-list">'
-        + "".join(
-            f'<li draggable="true" data-key="{html.escape(item.key, quote=True)}"><span class="drag-handle">↕</span><span><b>{html.escape(item.name)}</b><small>{html.escape(item.slug)}</small></span>'
-            '<span class="actions"><button type="button" data-move="up">↑</button><button type="button" data-move="down">↓</button></span></li>'
-            for item in group["channels"]
-        ) + '</ol></section>'
-        for key, group in grouped.items()
-    ) or '<div class="empty">No channels are available for this playlist user.</div>'
-    initial_channels = json.dumps([item.key for item in channels], separators=(",", ":"))
-    initial_categories = json.dumps(list(grouped), separators=(",", ":"))
+    channel_items = "".join(
+        f'<li><span class="mono">{item.stream_id if item.stream_id is not None else "—"}</span><span>{html.escape(item.name)}</span></li>'
+        for item in channels
+    ) or '<li class="empty">No channels are available.</li>'
     error_html = f'<div class="err">{html.escape(error)}</div>' if error else ""
     content = f'''{error_html}
-<div class="toolbar"><div><h2>Custom playlist hierarchy</h2><small>{html.escape(display_name)} · category and channel order are stored only on this Node.</small></div><a class="btn" href="{back_url}">Back</a></div>
-<form method="post" class="panel-form">
-  <input type="hidden" id="playlist-category-order-value" name="playlist_category_order" value="{html.escape(initial_categories, quote=True)}">
-  <input type="hidden" id="playlist-order-value" name="playlist_order" value="{html.escape(initial_channels, quote=True)}">
-  <div class="hierarchy-grid">
-    <section class="order-panel"><header><b>1. Category order</b><small>Move complete category groups.</small></header><ol id="playlist-category-list" class="order-list category-order-list">{category_items}</ol></section>
-    <section class="order-panel"><header><b>2. Channel order inside category</b><small>Channels stay inside their own category.</small></header><div id="playlist-channel-groups" class="channel-order-groups">{channel_groups}</div></section>
-  </div>
-  <div class="form-actions"><a class="btn" href="{back_url}">Cancel</a><button>Save node playlist order</button></div>
-</form>'''
-    script = '''<script>
-(function(){
- const categories=document.getElementById('playlist-category-list');
- const groups=document.getElementById('playlist-channel-groups');
- const categoryValue=document.getElementById('playlist-category-order-value');
- const channelValue=document.getElementById('playlist-order-value');
- if(!categories||!groups||!categoryValue||!channelValue)return;
- const groupFor=(key)=>[...groups.querySelectorAll('[data-channel-group]')].find(x=>x.dataset.channelGroup===key);
- function renumber(){[...categories.querySelectorAll('li[data-category-key]')].forEach((li,i)=>{const n=li.querySelector(':scope > span:first-child > b');if(n)n.textContent=String(i+1);});}
- function sync(){const keys=[...categories.querySelectorAll('li[data-category-key]')].map(x=>x.dataset.categoryKey);categoryValue.value=JSON.stringify(keys);const order=[];keys.forEach(key=>{const group=groupFor(key);group?.querySelectorAll('li[data-key]').forEach(li=>order.push(li.dataset.key));});channelValue.value=JSON.stringify(order);renumber();}
- categories.addEventListener('click',e=>{const button=e.target.closest('button[data-category-move]');if(!button)return;const li=button.closest('li[data-category-key]');if(!li)return;const key=li.dataset.categoryKey;const group=groupFor(key);if(button.dataset.categoryMove==='up'&&li.previousElementSibling){const previous=li.previousElementSibling;categories.insertBefore(li,previous);if(group){const previousGroup=group.previousElementSibling;groups.insertBefore(group,previousGroup);}}if(button.dataset.categoryMove==='down'&&li.nextElementSibling){const next=li.nextElementSibling;categories.insertBefore(next,li);if(group&&group.nextElementSibling)groups.insertBefore(group.nextElementSibling,group);}sync();});
- groups.addEventListener('click',e=>{const button=e.target.closest('button[data-move]');if(!button)return;const li=button.closest('li[data-key]');if(!li)return;const list=li.parentElement;if(button.dataset.move==='up'&&li.previousElementSibling)list.insertBefore(li,li.previousElementSibling);if(button.dataset.move==='down'&&li.nextElementSibling)list.insertBefore(li.nextElementSibling,li);sync();});
- let dragged=null;
- groups.addEventListener('dragstart',e=>{dragged=e.target.closest('li[data-key]');if(dragged)e.dataTransfer.effectAllowed='move';});
- groups.addEventListener('dragover',e=>{if(dragged&&e.target.closest('ol')===dragged.parentElement)e.preventDefault();});
- groups.addEventListener('drop',e=>{const target=e.target.closest('li[data-key]');if(!dragged||!target||dragged.parentElement!==target.parentElement)return;e.preventDefault();const box=target.getBoundingClientRect();target.parentElement.insertBefore(dragged,e.clientY<box.top+box.height/2?target:target.nextElementSibling);dragged=null;sync();});
- sync();
-})();
-</script>'''
+<div class="toolbar"><div><h2>Custom playlist hierarchy</h2><small>{html.escape(display_name)} · channel order is global (Channel No.).</small></div><a class="btn" href="{back_url}">Back</a></div>
+<p class="muted">Channel order is global (Channel No.). This playlist decides which channels are included, not their order.</p>
+<ul class="global-channel-list">{channel_items}</ul>
+<div class="form-actions"><a class="btn" href="{back_url}">Back</a></div>'''
+    # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: scoped read-only list styling,
+    # mirroring app/static/style.css's .global-channel-list rule.
     order_css = '''<style>
-.hierarchy-grid{display:grid;grid-template-columns:minmax(240px,.75fr) minmax(360px,1.4fr);gap:14px}.order-panel{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface-2)}.order-panel>header,.order-group>header{display:grid;gap:3px;padding:12px;border-bottom:1px solid var(--line)}.channel-order-groups{display:grid;gap:12px;padding:12px}.order-group{border:1px solid var(--line);border-radius:9px;overflow:hidden}.order-list{list-style:none;margin:0;padding:0}.order-list li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:11px 12px;border-top:1px solid var(--line);background:var(--surface-2)}.order-list li:first-child{border-top:0}.category-order-list li{grid-template-columns:1fr auto}.category-order-list li>span:first-child{display:flex;gap:10px;align-items:center}.category-order-list li>span:first-child>b{width:27px;height:27px;display:grid;place-items:center;border-radius:7px;background:#17352f;color:#83e4ca}.order-list small{display:block;color:var(--muted);margin-top:3px}.drag-handle{font-size:20px;color:var(--muted)}@media(max-width:900px){.hierarchy-grid{grid-template-columns:1fr}}
-/* v1.11.29 Node compact status, live metadata and metric polish */
-.node-filter-count{align-self:center;min-height:36px;height:36px;padding:0 11px}.toolbar>.actions{align-items:center}.node-channel-control-table td{padding:10px 11px;line-height:1.25}.node-channel-identity b,.node-server-summary b,.node-stream-summary b,.node-codec b{font-size:12px;line-height:1.15}.node-channel-identity small,.node-server-summary small,.node-stream-summary small,.node-codec small{font-size:11px;line-height:1.15;margin-top:3px}.node-stream-summary{text-align:center;min-width:130px}.node-runtime{align-items:stretch;min-width:168px}.node-runtime-status{height:34px!important;display:flex!important;align-items:center!important;padding:0 11px!important;background:#214033!important;color:#dff9ef!important;text-transform:capitalize!important;font-size:11px!important;font-weight:700}.node-runtime>b{height:34px;padding:0 11px;border-radius:0 10px 10px 0;font-size:11px}.node-runtime-alert-menu{position:relative;display:block}.node-runtime-alert-menu>summary{list-style:none}.node-runtime-alert-menu>summary::-webkit-details-marker{display:none}.node-runtime-alert-dot{position:relative;width:34px;height:34px;display:grid;place-items:center;border-radius:10px 0 0 10px;color:#fff;font-size:13px;font-weight:900;cursor:default;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}.node-runtime-alert-dot.healthy{background:linear-gradient(180deg,#19a95f,#128248)}.node-runtime-alert-dot.has-error{background:linear-gradient(180deg,#f29a24,#cf620d);cursor:pointer}.node-runtime-alert-dot[data-tooltip]::after{content:attr(data-tooltip);position:absolute;left:50%;bottom:calc(100% + 9px);z-index:100;transform:translateX(-50%) translateY(3px);min-width:max-content;max-width:270px;padding:8px 11px;border-radius:7px;background:#05070a;color:#fff;font-size:12px;font-weight:650;line-height:1.2;box-shadow:0 8px 24px rgba(0,0,0,.55);opacity:0;visibility:hidden;pointer-events:none;transition:.14s}.node-runtime-alert-dot:hover::after{opacity:1;visibility:visible;transform:translateX(-50%)}.node-runtime-error-popover{position:absolute;right:0;top:calc(100% + 8px);z-index:120;width:min(390px,calc(100vw - 28px));max-height:min(500px,72vh);display:flex;flex-direction:column;border:1px solid #3a5069;border-radius:13px;background:#0d151f;box-shadow:0 18px 48px rgba(0,0,0,.55);overflow:hidden}.node-runtime-error-head{padding:13px 14px;border-bottom:1px solid var(--line);background:#121d29}.node-runtime-error-head b,.node-runtime-error-head small{display:block}.node-runtime-error-content{overflow:auto;padding:10px;display:grid;gap:8px}.node-runtime-error-entry{padding:10px 11px;border:1px solid #2b3a4b;border-radius:9px;background:#101923}.node-runtime-error-entry.active{border-color:#a85a16;background:#291b10}.node-runtime-error-entry header{display:flex;align-items:center;justify-content:space-between;gap:10px}.node-runtime-error-entry header b,.node-runtime-error-entry> b{font-size:10px;color:#ffb35d}.node-runtime-error-entry time{font-size:10px;color:var(--muted)}.node-runtime-error-entry p{margin:5px 0 0;color:#e9eef4;font-size:12px;line-height:1.45;overflow-wrap:anywhere}.node-runtime-error-entry pre{margin:8px 0 0;padding:8px;border-radius:6px;background:#080d13;color:#b9c8d7;font-size:10px;white-space:pre-wrap;overflow-wrap:anywhere}.node-runtime-error-empty,.node-runtime-error-loading{margin:0;padding:17px;text-align:center;color:var(--muted);font-size:12px}.node-runtime-error-log-link{display:block;padding:11px 14px;border-top:1px solid var(--line);background:#111b26;color:#77d9bf;text-align:center;font-size:11px;font-weight:700}.node-metric-icon{width:18px;height:18px;margin:0 auto 4px;border-radius:6px;display:grid;place-items:center;background:#142b28;border:1px solid #28564d;color:#6ee1c1;font:800 9px/1 ui-monospace,SFMono-Regular,Menlo,monospace}.node-metric-icon.video{color:#70e3bd;background:#12312a;border-color:#286453}.node-metric-icon.audio{color:#73d9ff;background:#102b38;border-color:#28576c}.node-metric-icon.speed{color:#d6c9ff;background:#26213a;border-color:#504a70}.node-metric-icon.fps{color:#ffd680;background:#332b17;border-color:#695629}.node-speed-cell,.node-fps-cell{min-width:64px}.node-speed-cell b,.node-fps-cell b,.node-fps-cell small{display:block}.node-fps-cell small{font-size:9px;color:var(--muted);margin-top:3px}.compact-control{width:38px!important;height:38px!important;min-height:38px!important;border-radius:11px!important;background:linear-gradient(180deg,#1b81dd,#126bc0)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),0 4px 12px rgba(0,0,0,.18)}.compact-control.stop{background:linear-gradient(180deg,#4b5663,#36414c)!important}.compact-control.restart{background:linear-gradient(180deg,#465a70,#344556)!important}.compact-control.http{background:linear-gradient(180deg,#199468,#117653)!important}.node-control-glyph{display:grid;place-items:center;font-size:15px;font-weight:800;line-height:1}.node-online-badge{height:34px;min-width:36px;border-radius:8px;font-size:13px}@media(max-width:700px){.header-actions{width:100%;justify-content:flex-start;flex-wrap:wrap}.header-viewer{flex-wrap:wrap}.node-filter-count{width:100%;justify-content:center}.node-runtime-error-popover{width:min(350px,calc(100vw - 20px))}}
-
+.global-channel-list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--surface);overflow:hidden;max-height:420px;overflow-y:auto}
+.global-channel-list li{display:flex;align-items:center;gap:12px;padding:10px 13px;border-top:1px solid var(--line)}
+.global-channel-list li:first-child{border-top:0}
+.global-channel-list li>.mono{min-width:34px;display:grid;place-items:center;height:26px;border-radius:7px;background:#17352f;color:#83e4ca;font-weight:700;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.global-channel-list li>span:last-child{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.global-channel-list li.empty{color:var(--muted);justify-content:center}
 </style>'''
-    return _node_panel_document(user, "Playlist order", content, active=("playlists" if profile_mode else "users"), extra_head=order_css, body_script=script)
+    return _node_panel_document(user, "Playlist order", content, active=("playlists" if profile_mode else "users"), extra_head=order_css)
 
 
 def _node_user_xtream_url_with_credentials(user: NodeUserConfig, username: str, password: str = "", user_type: str | None = None) -> str:
@@ -12158,6 +12140,9 @@ def node_panel_playlist_order(token: str, request: Request):
 
 @app.post("/panel/users/{token}/order", response_class=HTMLResponse)
 async def node_panel_playlist_order_save(token: str, request: Request):
+    # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: saved per-user channel order is
+    # neutralized; the legacy write is now a no-op redirect back to the
+    # read-only global order view.
     user = require_node_panel_user(request, "stream_users.edit")
     with manager.lock:
         target = manager.users.get(token)
@@ -12165,42 +12150,11 @@ async def node_panel_playlist_order_save(token: str, request: Request):
         raise HTTPException(404, "Playlist user not found")
     if target.source != "node_local":
         raise HTTPException(409, "Main-synchronized users are read-only; create a Node-local playlist user")
-    form = await request.form()
-    try:
-        parsed = json.loads(str(form.get("playlist_order") or "[]"))
-        parsed_categories = json.loads(str(form.get("playlist_category_order") or "[]"))
-        if not isinstance(parsed, list) or not isinstance(parsed_categories, list):
-            raise ValueError("Invalid playlist hierarchy")
-        effective = _effective_user_channels(target)
-        available = {item.key for item in effective}
-        available_categories = {(item.category or "Uncategorized").strip().lower() or "uncategorized" for item in effective}
-        category_order: list[str] = []
-        for item in parsed_categories:
-            category_key = str(item or "").strip().lower()
-            if category_key in available_categories and category_key not in category_order:
-                category_order.append(category_key)
-        fallback_categories = sorted(
-            available_categories,
-            key=lambda value: _category_sort_value(next((item.category for item in effective if (item.category or "Uncategorized").strip().lower() == value), value)),
-        )
-        category_order.extend(value for value in fallback_categories if value not in category_order)
-        order: list[str] = []
-        for item in parsed:
-            key = str(item or "").strip()
-            if key in available and key not in order:
-                order.append(key)
-        order.extend(item.key for item in _effective_user_channels(target) if item.key not in order)
-        with manager.lock:
-            current = manager.users.get(token)
-            if not current:
-                raise ValueError("Playlist user no longer exists")
-            current.playlist_order = order
-            current.playlist_category_order = category_order
-            manager.save_users()
-        manager.log("Node-local playlist category/channel order updated", scope="user", details=target.username or target.name)
-    except (ValueError, TypeError, json.JSONDecodeError) as exc:
-        return HTMLResponse(_panel_playlist_order_page(user, target, str(exc)), status_code=400)
-    return RedirectResponse("/panel/users?message=" + urllib.parse.quote_plus("Node playlist category and channel order saved"), status_code=303)
+    return RedirectResponse(
+        f"/panel/users/{urllib.parse.quote(token, safe='')}/order?message="
+        + urllib.parse.quote_plus("Channel order is global (Channel No.); saved playlist order is read-only"),
+        status_code=303,
+    )
 
 
 @app.get("/panel/playlists/{token}/order", response_class=HTMLResponse)
@@ -12215,46 +12169,19 @@ def node_panel_profile_order(token: str, request: Request):
 
 @app.post("/panel/playlists/{token}/order", response_class=HTMLResponse)
 async def node_panel_profile_order_save(token: str, request: Request):
+    # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: saved playlist channel order is
+    # neutralized; the legacy write is now a no-op redirect back to the
+    # read-only global order view.
     user = require_node_panel_user(request, "stream_users.edit")
     with manager.lock:
         profile = manager.playlists.get(token)
     if not profile:
         raise HTTPException(404, "Playlist not found")
-    form = await request.form()
-    try:
-        parsed = json.loads(str(form.get("playlist_order") or "[]"))
-        parsed_categories = json.loads(str(form.get("playlist_category_order") or "[]"))
-        if not isinstance(parsed, list) or not isinstance(parsed_categories, list):
-            raise ValueError("Invalid playlist hierarchy")
-        effective = _effective_profile_channels(profile)
-        available = {item.key for item in effective}
-        available_categories = {(item.category or "Uncategorized").strip().lower() or "uncategorized" for item in effective}
-        category_order: list[str] = []
-        for item in parsed_categories:
-            category_key = str(item or "").strip().lower()
-            if category_key in available_categories and category_key not in category_order:
-                category_order.append(category_key)
-        for name in _effective_category_order_names():
-            key = name.lower()
-            if key in available_categories and key not in category_order:
-                category_order.append(key)
-        order: list[str] = []
-        for item in parsed:
-            key = str(item or "").strip()
-            if key in available and key not in order:
-                order.append(key)
-        order.extend(item.key for item in effective if item.key not in order)
-        with manager.lock:
-            current = manager.playlists.get(token)
-            if not current:
-                raise ValueError("Playlist no longer exists")
-            current.playlist_order = order
-            current.playlist_category_order = category_order
-            manager.save_users()
-        manager.log("Node-local playlist category/channel order updated", scope="user", details=profile.name)
-    except (ValueError, TypeError, json.JSONDecodeError) as exc:
-        return HTMLResponse(_panel_playlist_order_page(user, profile, str(exc), profile_mode=True), status_code=400)
-    return RedirectResponse("/panel/playlists?message=" + urllib.parse.quote_plus("Playlist category and channel order saved"), status_code=303)
+    return RedirectResponse(
+        f"/panel/playlists/{urllib.parse.quote(token, safe='')}/order?message="
+        + urllib.parse.quote_plus("Channel order is global (Channel No.); saved playlist order is read-only"),
+        status_code=303,
+    )
 
 
 @app.get("/panel/sessions", response_class=HTMLResponse)
@@ -13919,6 +13846,8 @@ def _local_channel_form(user: PanelAccessUser, cfg: ChannelConfig | None = None,
 <section class="panel-form form-section"><div class="panel-head"><div><h2>Identity & input</h2><p>FFmpeg-compatible UDP, RTP, HTTP/HLS or SRT input. HTTP sources use automatic reconnect.</p></div><span class="mode-chip">Node-local channel</span></div>
 <div class="form-grid">
 <label>Name<input name="name" value="{v('name')}" required maxlength="160"></label>
+<!-- STREAMFORGE_NODE_GLOBAL_ORDER_V1401: editable Node-local Channel No. (1..N+1). -->
+<label>Channel No.<input type="number" name="channel_no" min="1" step="1" value="{v('channel_no') or ''}" placeholder="auto"><small class="field-help">Position in the node's global order; blank appends after the last channel.</small></label>
 <label>Slug<input name="slug" value="{v('slug')}" placeholder="auto-from-name" pattern="[A-Za-z0-9_-]+" maxlength="120"><small class="field-help">The internal stream key remains stable after creation.</small></label>
 <div class="wide stream-source-editor" data-stream-source-editor>
 <div class=stream-source-head><div><b>Stream links & source info</b><small>Input 1 is primary. Add backup links, reorder them and scan each source.</small></div><div class=actions><button class=btn type=button data-source-add>+ Add link</button><button class=btn type=button data-source-scan-all>Scan all</button></div></div>
@@ -14116,6 +14045,9 @@ def _channel_from_form(form: Any, previous: ChannelConfig | None = None) -> Chan
         "output_type": output_type,
         "output_url": output_url,
         "hls_segment_time": _optional_int(form, "hls_segment_time", 1, 20) or 1,
+        # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: editable Node-local Channel No.
+        # (int or None); create/save clamp it to the node-local range.
+        "channel_no": _optional_int(form, "channel_no", 1, 1_000_000),
         "catalog_owner": "local",
     })
     if not base["input_url"]:
@@ -14179,7 +14111,8 @@ def independent_channels(request: Request, message: str = '', error: str = ''):
     with manager.lock:
         items=sorted(
             manager.channels.items(),
-            key=lambda x:(_category_sort_value(x[1].config.category), int(getattr(x[1].config, 'channel_order', 100000) or 100000), 0 if x[1].config.catalog_owner == "main" else 1, x[1].config.name.lower()),
+            # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: Channel No. first.
+            key=lambda x:(_category_sort_value(x[1].config.category), int(getattr(x[1].config, 'channel_no', 0) or getattr(x[1].config, 'display_id', 0) or 100000), 0 if x[1].config.catalog_owner == "main" else 1, x[1].config.name.lower()),
         )
     for key,rt in items:
         c=rt.config; st=manager.status(key); escaped_key=urllib.parse.quote(key, safe='')
@@ -14468,6 +14401,18 @@ def independent_channel_new(request: Request):
     return HTMLResponse(_local_channel_form(user))
 
 
+# STREAMFORGE_NODE_GLOBAL_ORDER_V1401: Node-local Channel No. stays inside
+# 1..N+1 so it can never overlap a Main Server number; blank appends the
+# channel after every existing local row.
+def _clamp_local_channel_no(cfg: ChannelConfig) -> None:
+    with manager.lock:
+        local_count = sum(1 for rt in manager.channels.values() if rt.config.catalog_owner == 'local')
+    if cfg.channel_no is None:
+        cfg.channel_no = local_count + 1
+    else:
+        cfg.channel_no = max(1, min(int(cfg.channel_no), local_count + 1))
+
+
 @app.post('/panel/manage/channels/new', response_class=HTMLResponse)
 async def independent_channel_create(request: Request):
     user = require_local_catalogue_user(request, 'channels.create')
@@ -14475,6 +14420,7 @@ async def independent_channel_create(request: Request):
     try:
         enforce_local_channel_capacity()
         cfg = _channel_from_form(form)
+        _clamp_local_channel_no(cfg)
         with manager.lock:
             if cfg.key in manager.channels:
                 raise ValueError('Channel slug/key already exists')
@@ -14518,6 +14464,7 @@ async def independent_channel_save(key: str, request: Request):
     try:
         cfg = _channel_from_form(form, rt.config)
         cfg.key = key
+        _clamp_local_channel_no(cfg)
         with manager.lock:
             if any(other_key != key and other.config.catalog_owner == 'local' and other.config.slug == cfg.slug for other_key, other in manager.channels.items()):
                 raise ValueError('Channel slug already exists')
@@ -15887,7 +15834,9 @@ def _effective_user_channels(user: NodeUserConfig) -> list[NodeUserChannel]:
             profile = None
     all_node_channels = bool(profile.all_node_channels) if profile else bool(user.all_node_channels)
     source_channels = list(profile.channels) if profile else list(user.channels)
-    requested_channel_order = list(profile.playlist_order) if profile else list(user.playlist_order)
+    # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: the saved per-user playlist_order
+    # no longer influences ordering; channels build from the globally sorted
+    # catalogue (Channel No.) only.
     requested_category_order = list(profile.playlist_category_order) if profile else list(user.playlist_category_order)
     if not all_node_channels:
         channels = source_channels
@@ -15902,7 +15851,10 @@ def _effective_user_channels(user: NodeUserConfig) -> list[NodeUserChannel]:
                 NodeUserChannel(
                     key=rt.config.key, name=rt.config.name, slug=rt.config.slug or rt.config.key,
                     category=(rt.config.category or "Uncategorized").strip() or "Uncategorized", categories=list(getattr(rt.config, 'categories', []) or []),
-                    category_order=int(rt.config.category_order or 100000), channel_order=int(getattr(rt.config, 'channel_order', 100000) or 100000), logo_url=rt.config.logo_url or "",
+                    category_order=int(rt.config.category_order or 100000), channel_order=int(getattr(rt.config, 'channel_order', 100000) or 100000),
+                    # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: carry Channel No.
+                    channel_no=int(getattr(rt.config, 'channel_no', 0) or 0) or None,
+                    logo_url=rt.config.logo_url or "",
                 )
                 for rt in local_runtimes if rt.config.key not in known
             )
@@ -15913,7 +15865,10 @@ def _effective_user_channels(user: NodeUserConfig) -> list[NodeUserChannel]:
             NodeUserChannel(
                 key=rt.config.key, name=rt.config.name, slug=rt.config.slug or rt.config.key,
                 category=(rt.config.category or "Uncategorized").strip() or "Uncategorized", categories=list(getattr(rt.config, 'categories', []) or []),
-                category_order=int(rt.config.category_order or 100000), channel_order=int(getattr(rt.config, 'channel_order', 100000) or 100000), logo_url=rt.config.logo_url or "",
+                category_order=int(rt.config.category_order or 100000), channel_order=int(getattr(rt.config, 'channel_order', 100000) or 100000),
+                # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: carry Channel No.
+                channel_no=int(getattr(rt.config, 'channel_no', 0) or 0) or None,
+                logo_url=rt.config.logo_url or "",
             )
             for rt in runtimes if rt.config.enabled and rt.config.output_type == "hls"
         ]
@@ -15978,13 +15933,15 @@ def _effective_user_channels(user: NodeUserConfig) -> list[NodeUserChannel]:
                 'name': rt.config.name, 'slug': rt.config.slug or rt.config.key,
                 'category': category, 'categories': list(getattr(rt.config, 'categories', []) or getattr(item, 'categories', []) or []), 'category_order': received_order,
                 'channel_order': int(getattr(rt.config, 'channel_order', getattr(item, 'channel_order', 100000)) or 100000),
+                # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: carry Channel No.
+                'channel_no': int(getattr(rt.config, 'channel_no', 0) or 0) or None,
                 'logo_url': rt.config.logo_url or item.logo_url,
             }))
         elif not rt:
             category = (item.category or 'Uncategorized').strip() or 'Uncategorized'
             received_order = int(item.category_order if item.category_order is not None else 100000)
             received_order = main_order.get(category.lower(), received_order)
-            enriched.append(item.model_copy(update={'category': category, 'categories': list(getattr(item, 'categories', []) or []), 'category_order': received_order, 'channel_order': int(getattr(item, 'channel_order', 100000) or 100000)}))
+            enriched.append(item.model_copy(update={'category': category, 'categories': list(getattr(item, 'categories', []) or []), 'category_order': received_order, 'channel_order': int(getattr(item, 'channel_order', 100000) or 100000), 'channel_no': int(getattr(item, 'channel_no', 0) or 0) or None}))
 
     category_ranks: dict[str, int] = {}
     category_names: dict[str, str] = {}
@@ -16007,17 +15964,11 @@ def _effective_user_channels(user: NodeUserConfig) -> list[NodeUserChannel]:
     requested_categories.extend(key for key in default_categories if key not in requested_categories)
     category_position = {key: index for index, key in enumerate(requested_categories)}
 
-    order: list[str] = []
-    for key in requested_channel_order or []:
-        cleaned = str(key or '').strip()
-        if cleaned and cleaned not in order:
-            order.append(cleaned)
-    order_map = {key: index for index, key in enumerate(order)}
+    # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: the legacy per-user channel order
+    # loop is gone; within a category the global Channel No. decides order.
     return sorted(enriched, key=lambda item: (
         category_position.get((item.category or 'Uncategorized').strip().lower() or 'uncategorized', 100000),
-        0 if item.key in order_map else 1,
-        order_map.get(item.key, 999999),
-        int(getattr(item, 'channel_order', 100000) or 100000),
+        int(getattr(item, 'channel_no', 0) or getattr(item, 'stream_id', 0) or 100000),
         item.name.lower(), item.key,
     ))
 

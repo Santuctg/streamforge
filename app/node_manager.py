@@ -118,7 +118,11 @@ def _channel_public_catalogue_number(channel_id: int) -> int:
         return (
             int(primary.sort_order) if primary else 1_000_000_000,
             primary.name.lower() if primary else "\uffff",
-            int(channel.sort_order), channel.name.lower(), int(channel.id),
+            # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: the editable Channel No.
+            # takes precedence over the legacy sort_order key.
+            int(getattr(channel, "channel_no", 0) or channel.sort_order),
+            channel.name.lower(),
+            int(channel.id),
         )
     channels.sort(key=order_key)
     return next((101 + index for index, item in enumerate(channels) if int(item.id) == int(channel_id)), int(channel_id))
@@ -631,7 +635,11 @@ class NodeController:
             "categories": _channel_category_names(channel),
             "category_order": int(channel.category.sort_order) if channel.category else 100000,
             "channel_order": int(channel.sort_order or 100000),
-            "display_id": _channel_public_catalogue_number(channel.id),
+            "channel_no": int(channel.channel_no or 0) or None,
+            # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: display_id follows the
+            # editable Channel No. when set, otherwise the 101+ catalogue
+            # fallback keeps legacy numbering.
+            "display_id": int(channel.channel_no or _channel_public_catalogue_number(channel.id)),
             "logo_url": channel.logo_url or "",
             "input_url": input_url,
             "input_urls": ([input_url] if node.node_type == "remote" and input_mode == "local_relay" else channel_input_urls(channel)),
