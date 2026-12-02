@@ -319,6 +319,10 @@ def ensure_runtime_schema() -> None:
             statements.append("ALTER TABLE channels ADD COLUMN waiting_since DATETIME" if dialect == "sqlite" else "ALTER TABLE channels ADD COLUMN waiting_since TIMESTAMP WITH TIME ZONE")
         if "next_retry_at" not in columns:
             statements.append("ALTER TABLE channels ADD COLUMN next_retry_at DATETIME" if dialect == "sqlite" else "ALTER TABLE channels ADD COLUMN next_retry_at TIMESTAMP WITH TIME ZONE")
+        # STREAMFORGE_V1401_CHANNEL_NO_BACKFILL: additive global Channel No.
+        if "channel_no" not in columns:
+            statements.append("ALTER TABLE channels ADD COLUMN channel_no INTEGER")
+            statements.append("CREATE INDEX IF NOT EXISTS ix_channels_channel_no ON channels(channel_no)")
 
     if "nodes" in table_names:
         node_columns = {column["name"] for column in inspector.get_columns("nodes")}
