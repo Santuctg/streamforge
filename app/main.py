@@ -14079,15 +14079,9 @@ def parse_playlist_category_order(raw: str | None, channels: list[Channel]) -> l
     return parse_category_order(raw, channels)
 
 
-def _category_grouped_channels(
-    channels: list[Channel],
-    raw_order: str | None,
-    raw_category_order: str | None = None,
-) -> list[Channel]:
-    return apply_playlist_order(channels, raw_order, raw_category_order)
-
-
 def enabled_main_playlist_channels(db: Session) -> list[Channel]:
+    # Raw SQL order only; every consumer re-sorts through ordered_globally(),
+    # whose sentinel already pushes unnumbered channels last.
     return list(db.scalars(
         select(Channel).where(
             Channel.enabled.is_(True),
@@ -14375,7 +14369,9 @@ def webplayer_fast_catalog_channels(user: StreamUser) -> list[Channel]:
     return result
 
 def playlist_category_rank(playlist: PlaylistProfile, channel: Channel) -> int:
-    positions = category_position_map(playlist_profile_channels(playlist), playlist.category_order)
+    # STREAMFORGE_CHANNEL_NO_GLOBAL_ORDER: categories are ordered globally now,
+    # so rank from the default (sort_order/name) order, not a per-playlist one.
+    positions = category_position_map(playlist_profile_channels(playlist), None)
     return positions.get(channel_category_key(channel), 100000)
 
 
