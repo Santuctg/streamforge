@@ -33,7 +33,7 @@
 
 ### Task 1: Data model + ordering helper (Main)
 
-**Files:** Modify `app/models.py`, `app/playlist_ordering.py`; Create `scripts/test_v1400_channel_no_contract.py`
+**Files:** Modify `app/models.py`, `app/playlist_ordering.py`; Create `scripts/test_v1401_channel_no_contract.py`
 
 - [ ] **Step 1: Write the failing contract test**
 
@@ -57,7 +57,7 @@ def test_contract():
 
 - [ ] **Step 2: Run it, expect FAIL**
 
-`export PATH=/usr/bin:$PATH && python3 scripts/test_v1400_channel_no_contract.py` → fails on missing column.
+`export PATH=/usr/bin:$PATH && python3 scripts/test_v1401_channel_no_contract.py` → fails on missing column.
 
 - [ ] **Step 3: Add the column**
 
@@ -98,8 +98,8 @@ def ordered_globally(channels: Iterable[Any]) -> list[Any]:
 
 - [ ] **Step 5: Run test, expect PASS; commit**
 
-`export PATH=/usr/bin:$PATH && python3 scripts/test_v1400_channel_no_contract.py` → PASS.
-`git add app/models.py app/playlist_ordering.py scripts/test_v1400_channel_no_contract.py && git commit -m "Add Channel No. column and global ordering helpers"`
+`export PATH=/usr/bin:$PATH && python3 scripts/test_v1401_channel_no_contract.py` → PASS.
+`git add app/models.py app/playlist_ordering.py scripts/test_v1401_channel_no_contract.py && git commit -m "Add Channel No. column and global ordering helpers"`
 
 ---
 
@@ -240,7 +240,7 @@ Add `ordered_globally` to the import block from `.playlist_ordering` at `app/mai
 
 - [ ] **Step 3: Add a source contract test**
 
-Create `scripts/test_v1400_global_order_contract.py`:
+Create `scripts/test_v1401_global_order_contract.py`:
 
 ```python
 """All Main ordering surfaces use the global order."""
@@ -256,8 +256,8 @@ print("PASS: global order contract")
 
 - [ ] **Step 4: Verify + commit**
 
-`export PATH=/usr/bin:$PATH && python3 scripts/test_v1400_global_order_contract.py` → PASS.
-`git add app/main.py scripts/test_v1400_global_order_contract.py && git commit -m "Use global Channel No. order on all Main playlist surfaces"`
+`export PATH=/usr/bin:$PATH && python3 scripts/test_v1401_global_order_contract.py` → PASS.
+`git add app/main.py scripts/test_v1401_global_order_contract.py && git commit -m "Use global Channel No. order on all Main playlist surfaces"`
 
 ---
 
@@ -332,19 +332,19 @@ In `node_agent/app.py`, in `_node_channel_display_ids` (~7528), change `order` l
 Keep the two owner groups, but use:
 
 ```python
-    result = {key: index for index, (key, _config) in enumerate(local_rows, 90001)}
+    result = {key: index for index, (key, _config) in enumerate(local_rows, 1)}
     for index, (key, config) in enumerate(main_rows, 101):
         result[key] = int(getattr(config, "channel_no", None) or getattr(config, "display_id", None) or index)
 ```
 
 - [ ] **Step 4: Node-local form field**
 
-In `node_agent/app.py`, find the Node channels create/edit form HTML (search for `name=channel_order`). Add a `channel_no` number input and persist it in the corresponding route. Use `90001 + index` as the auto default for local rows. Exact route names follow the existing pattern around ~14200.
+In `node_agent/app.py`, find the Node channels create/edit form HTML (search for `name=channel_order`). Add a `channel_no` number input and persist it in the corresponding route. Keep the existing 1+ auto default for local rows (owner correction: Node-local range is 1+, not 90001+). Exact route names follow the existing pattern around ~14200.
 
 - [ ] **Step 5: Verify + commit**
 
 `export PATH=/usr/bin:$PATH && python3 scripts/test_v1272_node_login.py` → PASS; `python3 -m py_compile node_agent/app.py` → PASS.
-`git add app/main.py node_agent/app.py && git commit -m "Sync Channel No. to Node; global order on Node, local rows use 90001+ range"`
+`git add app/main.py node_agent/app.py && git commit -m "Sync Channel No. to Node; Main 101+, Node-local 1+ ranges"`
 
 ---
 
@@ -370,18 +370,18 @@ Open the live manager page after release; both boxes render as small native chec
 
 ### Task 7: Backfill migration in the force updater
 
-**Files:** Create `scripts/force_update_v1400.sh` (clone of latest `force_update_v1399.sh` + additions)
+**Files:** Create `scripts/force_update_v1401.sh` (clone of latest `force_update_v1399.sh` + additions)
 
 - [ ] **Step 1: Clone the latest updater and bump version strings**
 
-`cp scripts/force_update_v1399.sh scripts/force_update_v1400.sh`, then set `TARGET="14.00"`, marker `STREAMFORGE_V1400_CHANNEL_NO_UPDATER`, accept previous Main/Node versions by adding `13.99` to the version case lists.
+`cp scripts/force_update_v1399.sh scripts/force_update_v1401.sh`, then set `TARGET="14.01"`, marker `STREAMFORGE_V1401_CHANNEL_NO_UPDATER`, accept previous Main/Node versions by adding `14.01` to the version case lists.
 
 - [ ] **Step 2: Add the backfill step inside the staged Python block**
 
 Place after the existing template compile guard (find `STREAMFORGE_V1399...` guard in the script):
 
 ```python
-# STREAMFORGE_V1400_CHANNEL_NO_BACKFILL: assign each existing channel the
+# STREAMFORGE_V1401_CHANNEL_NO_BACKFILL: assign each existing channel the
 # number it already displays, using the category-first catalogue order, so
 # viewers see no renumbering.
 from sqlalchemy import create_engine, text
@@ -413,39 +413,39 @@ Add a `channel_no` column creation guard:
 
 - [ ] **Step 3: Staged installer test**
 
-Create `scripts/test_v1400_updater.py` cloned from `scripts/test_v1399_updater.py`, bump all version strings to `14.00` / `v1400`, set `PREVIOUS` to the v13.99 commit hash, and add asserts that the updater contains `STREAMFORGE_V1400_CHANNEL_NO_BACKFILL` and that `app/models.py` in the staged tree carries `channel_no`.
+Create `scripts/test_v1401_updater.py` cloned from `scripts/test_v1399_updater.py`, bump all version strings to `14.01` / `v1401`, set `PREVIOUS` to the v14.00 commit hash, and add asserts that the updater contains `STREAMFORGE_V1401_CHANNEL_NO_BACKFILL` and that `app/models.py` in the staged tree carries `channel_no`.
 
 - [ ] **Step 4: Verify + commit**
 
-`export PATH=/usr/bin:$PATH && bash -n scripts/force_update_v1400.sh && python3 scripts/test_v1400_updater.py` → PASS.
-`git add scripts/force_update_v1400.sh scripts/test_v1400_updater.py && git commit -m "v14.00 updater: add channel_no column and backfill"`
+`export PATH=/usr/bin:$PATH && bash -n scripts/force_update_v1401.sh && python3 scripts/test_v1401_updater.py` → PASS.
+`git add scripts/force_update_v1401.sh scripts/test_v1401_updater.py && git commit -m "v14.01 updater: add channel_no column and backfill"`
 
 ---
 
 ### Task 8: Docs, roundtrip contract, release
 
-**Files:** Modify `CHANGELOG.md`, `README.md`, `docs/INSTALLATION.md`, `docs/API_AND_TESTING.md`; Create `release-notes/v14.00.md`, `scripts/verify_v1400_patch_roundtrip.py`; point `scripts/update.sh` at `force_update_v1400.sh`.
+**Files:** Modify `CHANGELOG.md`, `README.md`, `docs/INSTALLATION.md`, `docs/API_AND_TESTING.md`; Create `release-notes/v14.01.md`, `scripts/verify_v1401_patch_roundtrip.py`; point `scripts/update.sh` at `force_update_v1401.sh`.
 
 - [ ] **Step 1: Bump VERSION files**
 
-`printf '14.00\n' > VERSION && printf '14.00\n' > node_agent/VERSION`
+`printf '14.01\n' > VERSION && printf '14.01\n' > node_agent/VERSION`
 
 - [ ] **Step 2: Docs**
 
-Add a `## 14.00 - 2026-12-02` CHANGELOG entry, release notes with the install command, bump all version references using the same replacements as prior releases (see `scripts/verify_v1399_patch_roundtrip.py` for the exact list).
+Add a `## 14.01 - 2026-12-02` CHANGELOG entry, release notes with the install command, bump all version references using the same replacements as prior releases (see `scripts/verify_v1399_patch_roundtrip.py` for the exact list).
 
 - [ ] **Step 3: Roundtrip contract**
 
-Clone `scripts/verify_v1399_patch_roundtrip.py`, bump to `14.00`, assert `channel_no` in `app/models.py`, `ordered_globally` usage in `app/main.py`, `channel_no` in the Node sync payload, the read-only editor markup, and the checkbox fix CSS.
+Clone `scripts/verify_v1399_patch_roundtrip.py`, bump to `14.01`, assert `channel_no` in `app/models.py`, `ordered_globally` usage in `app/main.py`, `channel_no` in the Node sync payload, the read-only editor markup, and the checkbox fix CSS.
 
 - [ ] **Step 4: Full battery**
 
 ```bash
 export PATH=/usr/bin:$PATH
-python3 scripts/test_v1400_channel_no_contract.py
-python3 scripts/test_v1400_global_order_contract.py
-python3 scripts/test_v1400_updater.py
-python3 scripts/verify_v1400_patch_roundtrip.py
+python3 scripts/test_v1401_channel_no_contract.py
+python3 scripts/test_v1401_global_order_contract.py
+python3 scripts/test_v1401_updater.py
+python3 scripts/verify_v1401_patch_roundtrip.py
 python3 scripts/test_documentation.py
 python3 scripts/verify_template_syntax.py
 python3 scripts/verify_release_updater_staging.py
@@ -462,12 +462,12 @@ Expected: all PASS.
 - [ ] **Step 5: Commit, tag, release, verify**
 
 ```bash
-git add -A -- VERSION node_agent/VERSION scripts/update.sh scripts/force_update_v1400.sh \
-  scripts/test_v1400*.py scripts/verify_v1400_patch_roundtrip.py release-notes/v14.00.md \
+git add -A -- VERSION node_agent/VERSION scripts/update.sh scripts/force_update_v1401.sh \
+  scripts/test_v1401*.py scripts/verify_v1401_patch_roundtrip.py release-notes/v14.01.md \
   CHANGELOG.md README.md docs/INSTALLATION.md docs/API_AND_TESTING.md
-git commit -m "Release v14.00: global Channel No. order + Web Player checkbox fix"
-git tag v14.00
-git push origin main && git push origin v14.00
+git commit -m "Release v14.01: global Channel No. order + Web Player checkbox fix"
+git tag v14.01
+git push origin main && git push origin v14.01
 ```
 
 Create the release with GitHub REST (`curl` + git credential token; workflow auto-creates it, handle `already_exists`), wait ~45s, download the asset, verify SHA256, zip contents (`channel_no`, `ordered_globally`, checkbox CSS, updater pointer) and no untracked junk.

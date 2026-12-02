@@ -128,8 +128,8 @@ Playlists decide *which* channels they contain, not *where* each one sits.
 1. **Node-local channels — DECIDED (owner):** on the Node, both the Node's
    allowed local channels and the Main server's synced channels carry a Channel
    No. in the same table. Both catalogue owners get a number; Main-owned
-   numbers stay global, Node-local numbers are assigned in the Node's own
-   non-overlapping range so the two sequences never collide.
+   numbers stay global (101+), Node-local numbers use the Node's existing
+   independent 1+ sequence (owner correction on 2026-12-02: do not use 90001+).
 2. **Other ordering editors — DECIDED (owner):** `category_channels.html`,
    `user_form.html` and the Node Web Player's saved playlist order are all
    converted to read-only global-order views. None of them may keep saving an
