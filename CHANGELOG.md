@@ -1,3 +1,7 @@
+## 14.04 - 2026-12-03
+
+- Viewer-facing playlist numbers now match the operator's Channel No.: Xtream `num` and M3U `tvg-chno` carry it on Main and Node, so Android apps that switch channels by number land on the right channel.
+
 ## 14.03 - 2026-12-03
 
 - Fixed an Internal Server Error on the Main Updates page: the new Atom fallback probed saved versions with dict-style access on a list of strings (TypeError). Hardened with a regression contract.

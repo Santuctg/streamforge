@@ -16154,7 +16154,7 @@ def playlist(token: str, request: Request, db: Session = Depends(get_db)):
         channel_name = channel.name.replace("\n", " ")
         logo = channel_logo_public_url(channel, request, db, public_base=base).replace('"', "%22").replace("\n", " ")
         logo_attribute = f' tvg-logo="{logo}"' if logo else ""
-        lines.append(f'#EXTINF:-1 tvg-id="{channel.slug}"{logo_attribute} group-title="{group_title}",{channel_name}')
+        lines.append(f'#EXTINF:-1 tvg-chno="{channel.channel_no or public_numbers[channel.id]}" tvg-id="{channel.slug}"{logo_attribute} group-title="{group_title}",{channel_name}')
         if channel.output_type == "hls":
             playback_key = playback_keys[channel.id]
             stream_number = int(channel.id) if user.user_type == "restream" else public_numbers[channel.id]
@@ -16867,7 +16867,10 @@ def xtream_stream_payload(user: StreamUser, request: Request, db: Session, categ
         if created.tzinfo is None:
             created = created.replace(tzinfo=timezone.utc)
         items.append({
-            "num": len(items) + 1,
+            # STREAMFORGE_CHANNEL_NO_VIEWER_NUM_V1404: viewers' apps switch
+            # channels by this number, so it must match the operator's
+            # editable Channel No. (sequential counter only as fallback).
+            "num": int(channel.channel_no or (len(items) + 1)),
             "name": channel.name,
             "stream_type": "live",
             "stream_id": channel.id,
@@ -17029,7 +17032,7 @@ def xtream_get_playlist(
         logo = channel_logo_public_url(channel, request, db, public_base=base).replace('"', "%22")
         logo_attr = f' tvg-logo="{logo}"' if logo else ""
         lines.append(
-            f'#EXTINF:-1 tvg-id="{channel.slug}"{logo_attr} group-title="{category}",{channel.name}'
+            f'#EXTINF:-1 tvg-chno="{channel.channel_no or public_numbers[channel.id]}" tvg-id="{channel.slug}"{logo_attr} group-title="{category}",{channel.name}'
         )
         encrypted_key = playback_keys[channel.id]
         stream_number = int(channel.id) if user.user_type == "restream" else public_numbers[channel.id]
