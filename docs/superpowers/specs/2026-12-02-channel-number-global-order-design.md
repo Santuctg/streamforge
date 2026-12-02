@@ -130,11 +130,16 @@ Playlists decide *which* channels they contain, not *where* each one sits.
    No. in the same table. Both catalogue owners get a number; Main-owned
    numbers stay global, Node-local numbers are assigned in the Node's own
    non-overlapping range so the two sequences never collide.
-2. **Other ordering editors.** Which of these must be neutralized now:
-   `category_channels.html` (writes `Channel.sort_order`), `user_form.html`
-   (writes `user.playlist_order`), and the Node Web Player's saved playlist
-   order? (Recommendation: all become read-only global-order views; otherwise
-   they keep saving orders nobody honours — an explicit anti-goal.)
+2. **Other ordering editors — DECIDED (owner):** `category_channels.html`,
+   `user_form.html` and the Node Web Player's saved playlist order are all
+   converted to read-only global-order views. None of them may keep saving an
+   order that the new system ignores (an explicit anti-goal).
+
+## Owner approval
+
+The owner approved this design on 2026-12-02 ("koro"). The Web Player manager's
+broken checkbox (the green tick-strip vs the empty box in "Viewer information")
+is approved to ship in the same release batch as this feature.
 
 ### Validation / edge cases
 
