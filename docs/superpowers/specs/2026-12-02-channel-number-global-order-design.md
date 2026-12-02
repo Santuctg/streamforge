@@ -83,11 +83,11 @@ Playlists decide *which* channels they contain, not *where* each one sits.
 - For every existing channel, in today's **category-first catalogue order**
   (category `sort_order`/name, then channel `sort_order`/name/id — see
   `channel_catalogue_sql_order` in `app/main.py`), set
-  `channel_no = 101 + index`. This is the sequence behind the Channels "ID"
-  column and the Web Player/Node `display_id`, so no visible renumbering occurs
-  on upgrade. The backfill query therefore needs the category order subqueries.
-  (Corrected after builder review: the earlier plain-`sort_order` wording would
-  have renumbered channels visibly.)
+  `channel_no = 101 + index`. This preserves today's displayed IDs on upgrade.
+  The owner may still enter a number starting at 1 manually — the field is
+  editable and accepts 1..99999. The backfill query therefore needs the
+  category order subqueries. (Corrected after builder review: the earlier
+  plain-`sort_order` wording would have renumbered channels visibly.)
 - For future channels, a blank form field gets the smallest free number above
   100. New channels created with an explicit number keep it.
 - Node Agent payload: add `channel_no` to the channel sync payload and store it
@@ -128,8 +128,13 @@ Playlists decide *which* channels they contain, not *where* each one sits.
 1. **Node-local channels — DECIDED (owner):** on the Node, both the Node's
    allowed local channels and the Main server's synced channels carry a Channel
    No. in the same table. Both catalogue owners get a number; Main-owned
-   numbers stay global (101+), Node-local numbers use the Node's existing
-   independent 1+ sequence (owner correction on 2026-12-02: do not use 90001+).
+   numbers stay global and may start at 1 (the owner can enter 1 if desired);
+   the same number is shown on the Node when the Node has no local channels.
+   Node-local channels use the Node's own 1..N sequence. When N local channels
+   are allowed, a Main channel's displayed number on that Node is
+   `main_channel_no + N` (e.g. 2 local channels => Main #1 shows as #3).
+   (Owner correction 2026-12-02, supersedes both the 90001+ range and the
+   old 101+ fixed assumption.)
 2. **Other ordering editors — DECIDED (owner):** `category_channels.html`,
    `user_form.html` and the Node Web Player's saved playlist order are all
    converted to read-only global-order views. None of them may keep saving an
@@ -143,7 +148,8 @@ is approved to ship in the same release batch as this feature.
 
 ### Validation / edge cases
 
-- Channel No. must be an integer >= 0 (practically 1..99999). Blank allowed.
+- Channel No. must be an integer 1..99999 (owner: 1 is allowed). Blank at
+  creation = next free number; on Node display it is offset by the local count.
 - Duplicates are allowed with `(name, id)` as tie-break — no DB unique
   constraint, so a bulk backfill cannot fail on collisions. (Owner may tighten
   this later; it is a builder call here.)

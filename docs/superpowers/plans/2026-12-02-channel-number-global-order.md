@@ -112,7 +112,7 @@ def ordered_globally(channels: Iterable[Any]) -> list[Any]:
 Insert inside `.form-grid.identity-form-grid`, right after the Name label:
 
 ```html
-<label>Channel No.<input name="channel_no" type="number" min="0" max="99999" value="{{ channel.channel_no if channel and channel.channel_no is not none else '' }}" placeholder="next free"><small class="field-help">Same number in every playlist. Blank = next free number.</small></label>
+<label>Channel No.<input name="channel_no" type="number" min="1" max="99999" value="{{ channel.channel_no if channel and channel.channel_no is not none else '' }}" placeholder="next free"><small class="field-help">Same number in every playlist. Blank = next free number.</small></label>
 ```
 
 - [ ] **Step 2: Route parameters**
@@ -143,8 +143,8 @@ def resolve_channel_no(db: Session, raw: str | None, exclude_id: int | None = No
         value = int(text_value)
     except (TypeError, ValueError):
         raise ValueError("Channel No. must be a whole number")
-    if value < 0 or value > 99999:
-        raise ValueError("Channel No. must be between 0 and 99999")
+    if value < 1 or value > 99999:
+        raise ValueError("Channel No. must be between 1 and 99999")
     return value
 ```
 
@@ -332,9 +332,13 @@ In `node_agent/app.py`, in `_node_channel_display_ids` (~7528), change `order` l
 Keep the two owner groups, but use:
 
 ```python
+    # Local channels take 1..N. Main channels are offset by N so they never
+    # collide: 2 local channels => Main #1 displays as #3 on this Node.
+    local_count = len(local_rows)
     result = {key: index for index, (key, _config) in enumerate(local_rows, 1)}
-    for index, (key, config) in enumerate(main_rows, 101):
-        result[key] = int(getattr(config, "channel_no", None) or getattr(config, "display_id", None) or index)
+    for key, config in main_rows:
+        base = int(getattr(config, "channel_no", None) or getattr(config, "display_id", None) or 0)
+        result[key] = base + local_count
 ```
 
 - [ ] **Step 4: Node-local form field**
@@ -344,7 +348,7 @@ In `node_agent/app.py`, find the Node channels create/edit form HTML (search for
 - [ ] **Step 5: Verify + commit**
 
 `export PATH=/usr/bin:$PATH && python3 scripts/test_v1272_node_login.py` → PASS; `python3 -m py_compile node_agent/app.py` → PASS.
-`git add app/main.py node_agent/app.py && git commit -m "Sync Channel No. to Node; Main 101+, Node-local 1+ ranges"`
+`git add app/main.py node_agent/app.py && git commit -m "Node numbering: local 1..N, Main channel_no + N"`
 
 ---
 
