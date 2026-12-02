@@ -362,6 +362,7 @@ def ensure_runtime_schema() -> None:
             else:
                 connection.execute(text("INSERT INTO channel_category_links(channel_id, category_id, position) SELECT id, category_id, 10 FROM channels WHERE category_id IS NOT NULL ON CONFLICT(channel_id, category_id) DO NOTHING"))
             connection.execute(text("CREATE INDEX IF NOT EXISTS ix_channels_sort_order ON channels(sort_order)"))
+            connection.execute(text("CREATE INDEX IF NOT EXISTS ix_channels_channel_no ON channels(channel_no)"))
             connection.execute(text("CREATE INDEX IF NOT EXISTS ix_channels_node_id ON channels(node_id)"))
             connection.execute(text("CREATE INDEX IF NOT EXISTS ix_channels_desired_running ON channels(desired_running)"))
         if "log_entries" in table_names:
