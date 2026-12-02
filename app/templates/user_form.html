@@ -54,9 +54,11 @@
 {% for channel in channels %}<label data-channel-node-ids="{{ channel.nodes|map(attribute='id')|join(',') }}" data-channel-name="{{ channel.name }}"><input type="checkbox" name="channel_ids" value="{{ channel.id }}" {% if user and channel in user.channels %}checked{% endif %}><span><b>{{ channel.name }}</b><small>{{ channel.output_type|upper }} · {{ channel.slug }} · {{ channel.nodes|length }} node(s)</small></span></label>{% else %}<p class="empty">Create a channel first.</p>{% endfor %}
 </div>
 <div class="playlist-order-box">
-  <div class="panel-head compact-head"><div><h3>Playlist channel order</h3><p>Move selected channels up or down. This order is used by this Main Panel user. Node-local playlists keep their own order on the Node.</p></div></div>
-  <input type="hidden" name="playlist_order" value="[]" data-playlist-order-input>
-  <ol class="playlist-order-list" data-playlist-order-list></ol>
+  <div class="panel-head compact-head"><div><h3>Playlist channel order</h3><p>Channel order is global (Channel No.). This user form decides which channels are included, not their order.</p></div></div>
+  <!-- STREAMFORGE_ORDER_EDITORS_READ_ONLY_V1401: legacy drag editor removed; order is global -->
+  <ul class="global-channel-list">
+  {% for channel in ordered_channels %}<li><span class="mono">{{ channel.channel_no or '—' }}</span> {{ channel.name }}</li>{% endfor %}
+  </ul>
 </div>
 </section>
 <div class="form-actions"><a class="button" href="/users">Cancel</a><button class="button primary">Save user</button></div>
