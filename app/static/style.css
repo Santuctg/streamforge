@@ -3998,6 +3998,15 @@ body .sf-help-bubble.sf-help-bubble.sf-help-below::after{
   }
 }
 
+/* STREAMFORGE_GLOBAL_CHANNEL_LIST_V1401: the read-only order views
+   (playlist order, category channels, user form) reuse the polished
+   playlist-order list look: panel rows, mono number chip, scroll box. */
+.global-channel-list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--sf-bg-0c131b);overflow:hidden;max-height:420px;overflow-y:auto}
+.global-channel-list li{display:flex;align-items:center;gap:12px;padding:10px 13px;border-top:1px solid var(--line)}
+.global-channel-list li:first-child{border-top:0}
+.global-channel-list li>.mono{min-width:34px;display:grid;place-items:center;height:26px;border-radius:7px;background:#17352f;color:#83e4ca;font-weight:700}
+.global-channel-list li>span:last-child{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.user-form .global-channel-list{max-height:320px}
 /* STREAMFORGE_SIDEBAR_EXTRA_BORDER_REMOVED_V1400: the visible border added
    in v13.99 is unwanted. Keep the full-width sizing but make the border
    transparent again so the buttons look like the rest of the sidebar. */

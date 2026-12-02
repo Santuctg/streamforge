@@ -15502,7 +15502,6 @@ async def node_control_user_create(request: Request, db: Session = Depends(get_d
         max_connections=max_connections,
         notes=f"Created from {node.name} Node Panel by {actor}",
         playlist=profile,
-        playlist_order=(profile.channel_order if profile else json.dumps([item.id for item in channels], separators=(",", ":"))),
         channels=channels,
         nodes=[],
     )
