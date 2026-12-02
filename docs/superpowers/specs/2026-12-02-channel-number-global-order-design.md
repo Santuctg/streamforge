@@ -80,10 +80,14 @@ Playlists decide *which* channels they contain, not *where* each one sits.
 
 ### Migration / backfill (Main-side, in the updater)
 
-- For every existing channel, in today's global order
-  (`sort_order`, then name, then id), set
-  `channel_no = 101 + index`. This matches the number already shown in the
-  Channels "ID" column, so no visible reorder occurs on upgrade.
+- For every existing channel, in today's **category-first catalogue order**
+  (category `sort_order`/name, then channel `sort_order`/name/id — see
+  `channel_catalogue_sql_order` in `app/main.py`), set
+  `channel_no = 101 + index`. This is the sequence behind the Channels "ID"
+  column and the Web Player/Node `display_id`, so no visible renumbering occurs
+  on upgrade. The backfill query therefore needs the category order subqueries.
+  (Corrected after builder review: the earlier plain-`sort_order` wording would
+  have renumbered channels visibly.)
 - For future channels, a blank form field gets the smallest free number above
   100. New channels created with an explicit number keep it.
 - Node Agent payload: add `channel_no` to the channel sync payload and store it
@@ -92,10 +96,13 @@ Playlists decide *which* channels they contain, not *where* each one sits.
 
 ### Ordering rules
 
-- Global channel key: `(channel_no if set else large-sentinel, name.lower(), id)`.
-  Null/0 numbers sort last, so an unnumbered channel never jumps ahead.
-- Global category key: `ChannelCategory.sort_order` then name then id, used in
-  every surface (no per-playlist category order).
+- Categories remain a **grouping layer** (owner confirmed "sob global hobe"):
+  categories are ordered globally by `ChannelCategory.sort_order` then name,
+  and inside each category channels are ordered by `channel_no`. The category
+  order is the same in every playlist; only the set of channels differs.
+- Global channel key within a category:
+  `(channel_no if set else large-sentinel, name.lower(), id)`. Null/0 numbers
+  sort last, so an unnumbered channel never jumps ahead.
 - `app/playlist_ordering.py` gains one global ordering entry point; the existing
   `parse_channel_order` / `parse_category_order` stay only for parsing legacy
   data during migration, not for output.
@@ -115,6 +122,20 @@ Playlists decide *which* channels they contain, not *where* each one sits.
   page route so existing links do not 404. Remove the save endpoint's write to
   `channel_order`/`category_order` (or leave it as a no-op that returns the
   read-only page).
+
+### Open questions for the owner (builder review)
+
+1. **Node-local channels.** The Node panel also shows Node-owned channels
+   (`catalog_owner == "local"`) numbered from 1 in its own sequence. How should
+   those get a number so one table does not show two competing sequences?
+   (Recommendation: keep Main-owned numbers global, and assign Node-local
+   channels a separate non-overlapping range, e.g. 90001+. Alternative: main
+   form only, local channels stay as-is.)
+2. **Other ordering editors.** Which of these must be neutralized now:
+   `category_channels.html` (writes `Channel.sort_order`), `user_form.html`
+   (writes `user.playlist_order`), and the Node Web Player's saved playlist
+   order? (Recommendation: all become read-only global-order views; otherwise
+   they keep saving orders nobody honours — an explicit anti-goal.)
 
 ### Validation / edge cases
 
