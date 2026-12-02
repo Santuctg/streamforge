@@ -106,7 +106,7 @@ from .playback_keys import issue_playback_key, issue_playback_keys, verify_playb
 from .geoip_config import load_geoip_settings, save_geoip_settings, run_maxmind_update
 from .playlist_ordering import (
     channel_category_key, category_position_map, ordered_channels as apply_playlist_order,
-    parse_category_order, parse_channel_order,
+    parse_category_order, parse_channel_order, ordered_globally,
 )
 from .sync_queue import (
     clear_node_sync_pending,
@@ -14092,7 +14092,7 @@ def enabled_main_playlist_channels(db: Session) -> list[Channel]:
         select(Channel).where(
             Channel.enabled.is_(True),
             func.lower(Channel.output_type) == "hls",
-        ).order_by(Channel.name)
+        ).order_by(Channel.channel_no, Channel.name)
     ).all())
 
 
@@ -14112,17 +14112,13 @@ def playlist_profile_channels(playlist: PlaylistProfile) -> list[Channel]:
 
 def ordered_playlist_channels(playlist: PlaylistProfile) -> list[Channel]:
     """Return the playlist profile's own category/channel hierarchy."""
-    return _category_grouped_channels(
-        playlist_profile_channels(playlist),
-        playlist.channel_order,
-        playlist.category_order,
-    )
+    return ordered_globally(playlist_profile_channels(playlist))
 
 
 def ordered_user_channels(user: StreamUser) -> list[Channel]:
     if user.playlist:
         return ordered_playlist_channels(user.playlist)
-    return _category_grouped_channels(list(user.channels), user.playlist_order)
+    return ordered_globally(list(user.channels))
 
 
 def local_channel_process_alive(channel: Channel) -> bool:
@@ -14294,7 +14290,7 @@ def _webplayer_prefetched_ordered_channels(user: StreamUser) -> list[Channel]:
                 .options(*options)
                 .where(playlist_profile_channel_links.c.playlist_id == int(playlist.id))
             ).all())
-        return _category_grouped_channels(channels, playlist.channel_order, playlist.category_order)
+        return ordered_globally(channels)
 
     channel_ids = [int(item) for item in session.scalars(
         select(user_channel_links.c.channel_id).where(user_channel_links.c.user_id == int(user.id))
@@ -14304,7 +14300,7 @@ def _webplayer_prefetched_ordered_channels(user: StreamUser) -> list[Channel]:
     channels = list(session.scalars(
         select(Channel).options(*options).where(Channel.id.in_(channel_ids))
     ).all())
-    return _category_grouped_channels(channels, user.playlist_order)
+    return ordered_globally(channels)
 
 
 def webplayer_authorized_channel(user: StreamUser, slug: str) -> Channel | None:
