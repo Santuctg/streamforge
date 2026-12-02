@@ -766,11 +766,25 @@ with engine.begin() as connection:
             ":uncategorized_name), "
             "channels.sort_order, lower(channels.name), channels.id"
         ), {"uncategorized_sort": 1_000_000_000, "uncategorized_name": "\uffff"}).fetchall()]
-    for index, channel_id in enumerate(backfill_ids, 101):
+    # Only fill numbers the operator has not assigned yet, so a reinstall
+    # never overwrites admin-edited Channel No.s. Numbered channels keep
+    # theirs; unnumbered ones take the lowest free number in catalogue order.
+    assigned = {
+        int(row[0])
+        for row in connection.execute(
+            text("SELECT channel_no FROM channels WHERE channel_no IS NOT NULL")
+        ).fetchall()
+    }
+    next_no = 101
+    for channel_id in backfill_ids:
+        while next_no in assigned:
+            next_no += 1
         connection.execute(
             text("UPDATE channels SET channel_no=:n WHERE id=:id"),
-            {"n": index, "id": channel_id},
+            {"n": next_no, "id": channel_id},
         )
+        assigned.add(next_no)
+        next_no += 1
 PY
 mkdir -p "$BACKUP_ROOT"
 BACKUP="$(mktemp -d "$BACKUP_ROOT/v1305-$(date +%Y%m%d-%H%M%S)-XXXXXX")"
