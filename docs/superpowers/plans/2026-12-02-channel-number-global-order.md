@@ -18,6 +18,8 @@
 |---|---|
 | `app/models.py` | new `Channel.channel_no` column |
 | `app/playlist_ordering.py` | global order helpers (`ordered_globally`, `channel_number`) |
+| `app/node_manager.py` | Main→Node channel sync payload (`channel_no`) |
+| `app/db.py` | additive runtime schema migration for `channel_no` |
 | `app/main.py` | form fields, create/update, catalogue display numbers, backfill, sync payload, order call sites, neutralized editors |
 | `app/templates/channel_form.html` | Channel No. input |
 | `app/templates/channels.html` | ID column shows channel_no |
@@ -249,7 +251,9 @@ ROOT = Path(__file__).resolve().parent.parent
 s = (ROOT / "app/main.py").read_text(encoding="utf-8")
 assert "ordered_globally(playlist_profile_channels(playlist))" in s
 assert "ordered_globally(list(user.channels))" in s
-assert "playlist.channel_order" not in s.split("def _webplayer_prefetched_ordered_channels")[1].split("def ")[1]
+prefetch = s.split("def _webplayer_prefetched_ordered_channels")[1].split("\ndef ")[0]
+assert "playlist.channel_order" not in prefetch
+assert "ordered_globally(channels)" in prefetch
 assert ".order_by(Channel.channel_no, Channel.name)" in s
 print("PASS: global order contract")
 ```
@@ -280,7 +284,7 @@ In the GET route that renders `playlist_order.html`, add `ordered_channels=order
 
 - [ ] **Step 2: Make the POST route a no-op redirect**
 
-In the POST handler for playlist order (the one that writes `playlist.channel_order` / `category_order`), remove the writes and return `redirect(...)` to the same GET page. Keep the function signature unchanged so no form posts 404.
+In `playlist_order_save` (~14658) remove the writes to `playlist.channel_order`, `playlist.category_order`, `user.playlist_order` **and the `sync_main_channel_catalogue_order(...)` call** (~14680) — that call rewrites global `Channel.sort_order`/`ChannelCategory.sort_order`. Keep the signature; return 303 redirect to the GET page.
 
 - [ ] **Step 3: `category_channels.html` — drop the per-category sort form**
 
@@ -288,7 +292,19 @@ Replace the `<input type="hidden" name="channel_order" ...>` and its drag-save f
 
 - [ ] **Step 4: `user_form.html` — replace `user.playlist_order` editor**
 
-Find the block that writes `user.playlist_order`. Replace with a read-only list of `ordered_user_channels(user)` numbers. In the user save route (`app/main.py` ~12155 area), remove any assignment to `user.playlist_order`.
+`user_form.html` renders at `app/main.py:14982, 15143` etc. Add
+`ordered_channels=ordered_globally(all_channels)` to each of those `render(...)`
+calls (verify with `grep -n "user_form.html" app/main.py`). Replace the
+`user.playlist_order` editor block with:
+
+```html
+<ul class="global-channel-list">
+{% for channel in ordered_channels %}<li><span class="mono">{{ channel.channel_no or '—' }}</span> {{ channel.name }}</li>{% endfor %}
+</ul>
+```
+
+Remove **all** `user.playlist_order` assignments: `app/main.py:14617` (`playlist_update`),
+`14682` (`playlist_order_save`), `15126` (`user_create`), `15229` (`user_update`).
 
 - [ ] **Step 5: Verify + commit**
 
@@ -311,29 +327,33 @@ In `node_agent/app.py` ~646, after `display_id: int | None = None`:
 
 - [ ] **Step 2: Main sync payload**
 
-Find the channel sync payload builder in `app/main.py` (search for `"display_id"` and `sort_order` in the same dict around ~17350). Add:
+**In `app/node_manager.py`, not `app/main.py`.** In `NodeController._payload` (~616-650), after the existing `"display_id"` key add:
 
 ```python
-                "channel_no": int(channel.channel_no or 0) or None,
+            "channel_no": int(channel.channel_no or 0) or None,
+            "display_id": int(channel.channel_no or _channel_public_catalogue_number(channel.id)),
 ```
+
+Also in `_channel_public_catalogue_number` (~103) prefer `channel_no` in the order key.
 
 - [ ] **Step 3: Node global sort**
 
-In `node_agent/app.py`, in `_node_channel_display_ids` (~7528), change `order` lambda to use `channel_no` first:
+In `node_agent/app.py:_node_channel_display_ids` (~7528), keep `_category_sort_value`
+and the two owner groups, and change the sort key to Channel No. (category stays a
+grouping layer; `(name, key)` tie-breaks duplicates exactly as Main does):
 
 ```python
     order = lambda item: (
-        int(getattr(item[1], "channel_no", 0) or 0),
-        int(getattr(item[1], "channel_order", 100000) or 100000),
+        _category_sort_value(item[1].category),
+        int(getattr(item[1], "channel_no", 0) or getattr(item[1], "display_id", 0) or 100000),
         item[1].name.lower(), item[0],
     )
 ```
 
-Keep the two owner groups, but use:
+Then replace the result construction with the owner's numbering rule (local 1..N,
+Main number offset by N):
 
 ```python
-    # Local channels take 1..N. Main channels are offset by N so they never
-    # collide: 2 local channels => Main #1 displays as #3 on this Node.
     local_count = len(local_rows)
     result = {key: index for index, (key, _config) in enumerate(local_rows, 1)}
     for key, config in main_rows:
@@ -341,9 +361,21 @@ Keep the two owner groups, but use:
         result[key] = base + local_count
 ```
 
+- [ ] **Step 3b: Neutralize Node Web Player saved playlist order**
+
+`node_agent/app.py` also honours per-user/per-profile order in
+`_panel_playlist_order_page` (~11913), save routes `node_panel_playlist_order_save`
+(~12160) and profile save (~12225), `_effective_user_channels` (~15879; the
+`requested_channel_order` loop at ~16011), `_node_playlist_channel_catalog` (~8074),
+`_panel_page` (~7854) and `independent_channels` (~14182). Remove the
+`requested_channel_order` priority from `_effective_user_channels` so the list is
+built from the global-sorted catalogue only, and make the order page/save return a
+read-only global list (no writes to `NodeUserConfig.playlist_order` or
+`NodePlaylistConfig.playlist_order`). Keep response types and route signatures.
+
 - [ ] **Step 4: Node-local form field**
 
-In `node_agent/app.py`, find the Node channels create/edit form HTML (search for `name=channel_order`). Add a `channel_no` number input and persist it in the corresponding route. Keep the existing 1+ auto default for local rows (owner correction: Node-local range is 1+, not 90001+). Exact route names follow the existing pattern around ~14200.
+No `name=channel_order` field exists. In `node_agent/app.py`: `_local_channel_form` (~13863) add a `channel_no` number input; `_channel_from_form` (~14029) parse it; `independent_channel_create` (~14472) / `independent_channel_save` (~14514) clamp local numbers to 1..N+1 so they never overlap Main. Blank = len(local rows)+1.
 
 - [ ] **Step 5: Verify + commit**
 
@@ -374,50 +406,61 @@ Open the live manager page after release; both boxes render as small native chec
 
 ### Task 7: Backfill migration in the force updater
 
-**Files:** Create `scripts/force_update_v1401.sh` (clone of latest `force_update_v1399.sh` + additions)
+**Files:** Create `scripts/force_update_v1401.sh` (clone of `force_update_v1400.sh`, the shipped v14.00 updater)
 
 - [ ] **Step 1: Clone the latest updater and bump version strings**
 
-`cp scripts/force_update_v1399.sh scripts/force_update_v1401.sh`, then set `TARGET="14.01"`, marker `STREAMFORGE_V1401_CHANNEL_NO_UPDATER`, accept previous Main/Node versions by adding `14.01` to the version case lists.
+`cp scripts/force_update_v1400.sh scripts/force_update_v1401.sh` (v14.00 already shipped — never overwrite it). Set `TARGET="14.01"`, rename all `V1400` markers to `V1401`, accept `13.99|14.00|14.01` in both Main and Node version case lists.
 
-- [ ] **Step 2: Add the backfill step inside the staged Python block**
+- [ ] **Step 2: Add `channel_no` to `app/db.py:ensure_runtime_schema()` first**
 
-Place after the existing template compile guard (find `STREAMFORGE_V1399...` guard in the script):
+Every additive column lives there. In the `"channels"` table block (find with
+`grep -n "channels" app/db.py`), add:
 
 ```python
-# STREAMFORGE_V1401_CHANNEL_NO_BACKFILL: assign each existing channel the
-# number it already displays, using the category-first catalogue order, so
-# viewers see no renumbering.
-from sqlalchemy import create_engine, text
-import os
-db_path = os.environ.get("STREAMFORGE_DB", "")
-if not db_path:
-    raise SystemExit("STREAMFORGE_DB must point at the Main SQLite database")
-engine = create_engine(f"sqlite:///{db_path}")
-with engine.begin() as conn:
-    rows = conn.execute(text(
-        "SELECT c.id, COALESCE(c.sort_order,100000), lower(coalesce(c.name,'')), "
-        "COALESCE(cat.sort_order,100000), lower(coalesce(cat.name,'')) "
-        "FROM channels c LEFT JOIN channel_categories cat ON cat.id = c.category_id "
-        "ORDER BY COALESCE(cat.sort_order,100000), lower(coalesce(cat.name,'')), "
-        "COALESCE(c.sort_order,100000), lower(coalesce(c.name,'')), c.id"
-    )).fetchall()
-    for index, row in enumerate(rows, 101):
-        conn.execute(text("UPDATE channels SET channel_no=:n WHERE id=:id"), {"n": index, "id": row[0]})
+        channel_columns = {c["name"] for c in inspector.get_columns("channels")}
+        if "channel_no" not in channel_columns:
+            statements.append("ALTER TABLE channels ADD COLUMN channel_no INTEGER")
+            statements.append("CREATE INDEX IF NOT EXISTS ix_channels_channel_no ON channels(channel_no)")
 ```
 
-Add a `channel_no` column creation guard:
+- [ ] **Step 2b: Backfill in the staged Python block of the updater**
+
+No `STREAMFORGE_DB` exists. Use the app's own settings (available on the installed
+server). The column guard runs before the UPDATE; the order exactly matches
+`channel_catalogue_sql_order` (category links → legacy category → sort_order,
+name, id):
 
 ```python
+# STREAMFORGE_V1401_CHANNEL_NO_BACKFILL: assign today's displayed catalogue
+# number to every existing channel so viewers see no renumbering.
+import os, sys
+sys.path.insert(0, str(root))
+os.environ.setdefault("STREAMFORGE_DATABASE_URL", "sqlite:////var/lib/streamforge/streamforge.db")
+from sqlalchemy import create_engine, select, text
+from app.config import settings
+from app.main import channel_catalogue_sql_order
+from app.models import Channel
+
+engine = create_engine(settings.database_url)
+with engine.begin() as conn:
     cols = {row[1] for row in conn.execute(text("PRAGMA table_info(channels)")).fetchall()}
     if "channel_no" not in cols:
         conn.execute(text("ALTER TABLE channels ADD COLUMN channel_no INTEGER"))
-        conn.execute(text("CREATE INDEX ix_channels_channel_no ON channels(channel_no)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_channels_channel_no ON channels(channel_no)"))
+    ids = [row[0] for row in conn.execute(
+        select(Channel.id).order_by(*channel_catalogue_sql_order())
+    ).fetchall()]
+    for index, channel_id in enumerate(ids, 101):
+        conn.execute(text("UPDATE channels SET channel_no=:n WHERE id=:id"),
+                     {"n": index, "id": channel_id})
 ```
+
+Place after the compile guards in the updater's staged Python block.
 
 - [ ] **Step 3: Staged installer test**
 
-Create `scripts/test_v1401_updater.py` cloned from `scripts/test_v1399_updater.py`, bump all version strings to `14.01` / `v1401`, set `PREVIOUS` to the v14.00 commit hash, and add asserts that the updater contains `STREAMFORGE_V1401_CHANNEL_NO_BACKFILL` and that `app/models.py` in the staged tree carries `channel_no`.
+Create `scripts/test_v1401_updater.py` cloned from `scripts/test_v1400_updater.py`, bump all version strings to `14.01` / `v1401`, set `PREVIOUS` to commit `c239edf` (v14.00, shipped), and add asserts that the updater contains `STREAMFORGE_V1401_CHANNEL_NO_BACKFILL` and that `app/models.py` in the staged tree carries `channel_no`.
 
 - [ ] **Step 4: Verify + commit**
 
@@ -436,11 +479,11 @@ Create `scripts/test_v1401_updater.py` cloned from `scripts/test_v1399_updater.p
 
 - [ ] **Step 2: Docs**
 
-Add a `## 14.01 - 2026-12-02` CHANGELOG entry, release notes with the install command, bump all version references using the same replacements as prior releases (see `scripts/verify_v1399_patch_roundtrip.py` for the exact list).
+Add a `## 14.01 - 2026-12-02` CHANGELOG entry, release notes with the install command, bump all version references using the same replacements as prior releases (see `scripts/verify_v1400_patch_roundtrip.py` for the exact list).
 
 - [ ] **Step 3: Roundtrip contract**
 
-Clone `scripts/verify_v1399_patch_roundtrip.py`, bump to `14.01`, assert `channel_no` in `app/models.py`, `ordered_globally` usage in `app/main.py`, `channel_no` in the Node sync payload, the read-only editor markup, and the checkbox fix CSS.
+Clone `scripts/verify_v1400_patch_roundtrip.py`, bump to `14.01`, assert `channel_no` in `app/models.py`, `ordered_globally` usage in `app/main.py`, `channel_no` in the Node sync payload, the read-only editor markup, and the checkbox fix CSS.
 
 - [ ] **Step 4: Full battery**
 
@@ -483,3 +526,11 @@ Create the release with GitHub REST (`curl` + git credential token; workflow aut
 - Spec coverage: data model (T1), editable form (T2), global order on all surfaces (T3), neutralized editors (T4), Node + local range (T5), checkbox fix (T6), backfill (T7), release (T8). Category grouping globally: T1 (`ordered_globally`) + T4 (category editor only writes global `sort_order`). Backfill uses category-first catalogue order: T7.
 - Placeholder scan: all code steps include concrete snippets; the two "find the route with grep" steps are necessary because the exact line numbers shift as earlier tasks land, but they name the exact file and search string.
 - Type consistency: `channel_no` is `Optional[int]` everywhere; `channel_number()` returns `int` with sentinel; `ordered_globally()` accepts `Iterable[Any]` and returns `list[Any]`.
+
+## Plan review corrections (2026-12-02)
+
+- Release targets v14.01 (v14.00 already shipped); clone updater/roundtrip from v1400 files; `PREVIOUS=c239edf`.
+- Main→Node payload lives in `app/node_manager.py:_payload`; column added via `app/db.py:ensure_runtime_schema()`; backfill uses `channel_catalogue_sql_order()` and the app's real `STREAMFORGE_DATABASE_URL`, column guard before UPDATE.
+- `playlist_order_save` also drops `sync_main_channel_catalogue_order()`; all four `user.playlist_order` assignments removed; `user_form.html` renders get `ordered_channels`.
+- Node saved playlist order neutralized (`_panel_playlist_order_page`, two save routes, `_effective_user_channels`, catalogue functions); Node sort keeps category grouping + `(name, key)` tie-break; local number range 1..N, Main displayed number = base + N.
+- Webplayer contract assertion now checks the actual prefetch function body.
