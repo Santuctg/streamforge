@@ -279,6 +279,7 @@ class Channel(Base):
         ForeignKey("channel_categories.id", ondelete="SET NULL"), nullable=True, index=True
     )
     sort_order: Mapped[int] = mapped_column(Integer, default=100, index=True)
+    channel_no: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, index=True)
     # Legacy/primary node is kept for upgrade compatibility. channel_nodes is authoritative.
     node_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("nodes.id", ondelete="SET NULL"), nullable=True, index=True

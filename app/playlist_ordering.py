@@ -131,3 +131,29 @@ def ordered_channels(
             int(channel.id),
         ),
     )
+
+
+CHANNEL_NO_SENTINEL = 10**9
+
+
+def channel_number(channel: Any) -> int:
+    try:
+        value = int(getattr(channel, "channel_no", 0) or 0)
+    except (TypeError, ValueError):
+        return CHANNEL_NO_SENTINEL
+    return value if value > 0 else CHANNEL_NO_SENTINEL
+
+
+def ordered_globally(channels: Iterable[Any]) -> list[Any]:
+    """Category groups ordered globally; channels by Channel No. inside each group."""
+    channel_list = list(channels)
+    category_position = {key: index for index, key in enumerate(default_category_order(channel_list))}
+    return sorted(
+        channel_list,
+        key=lambda channel: (
+            category_position.get(channel_category_key(channel), 10**9),
+            channel_number(channel),
+            str(getattr(channel, "name", "") or "").lower(),
+            int(getattr(channel, "id", 0) or 0),
+        ),
+    )
