@@ -3976,13 +3976,17 @@ def assign_channel_categories(channel: Channel, categories: list[ChannelCategory
 
 
 def resolve_channel_no(db: Session, raw: str | None, exclude_id: int | None = None) -> int | None:
-    """Global, user-editable Channel No.; blank = next free number from 101."""
+    """Global, user-editable Channel No.; blank = next free number from 101.
+
+    `exclude_id` removes the channel's own current number from the used set so
+    a no-op edit keeps its number, and explicit duplicates are rejected.
+    """
     text_value = str(raw or "").strip()
+    used_query = select(Channel.channel_no)
+    if exclude_id is not None:
+        used_query = used_query.where(Channel.id != exclude_id)
+    used = {int(row[0]) for row in db.execute(used_query).all() if row[0] is not None}
     if not text_value:
-        used = {
-            int(row[0]) for row in db.execute(select(Channel.channel_no)).all()
-            if row[0] is not None
-        }
         candidate = 101
         while candidate in used:
             candidate += 1
@@ -3993,6 +3997,8 @@ def resolve_channel_no(db: Session, raw: str | None, exclude_id: int | None = No
         raise ValueError("Channel No. must be a whole number")
     if value < 1 or value > 99999:
         raise ValueError("Channel No. must be between 1 and 99999")
+    if value in used:
+        raise ValueError("Channel No. is already taken by another channel")
     return value
 
 
