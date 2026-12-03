@@ -22,11 +22,6 @@
 </div>
 <p class="empty playlist-channel-search-empty" data-user-channel-search-empty hidden>No channels match this search.</p>
 </section>
-{% if playlist and playlist.id %}
-
-{% else %}
-<section class="panel playlist-global-order-note main-playlist-order-note"><div><b>Custom playlist hierarchy</b><small>Save the playlist first, then arrange its categories and channels.</small></div></section>
-{% endif %}
 <div class="form-actions"><a class="button" href="/users">Cancel</a><button class="button primary">Save playlist</button></div>
 </form>
 {% endblock %}

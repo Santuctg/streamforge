@@ -18,7 +18,7 @@ TARGET="14.04"
 HELPER_BIN="${STREAMFORGE_MAIN_HELPER_BIN:-/usr/local/sbin/streamforge-main-system-control}"
 OLD_NODE_BLOB="e7df974d141a30b1f1703d191ac3db5d63d9e040"
 LEGACY_NODE_BLOB="748cd4319e0e6b101f83efddf1b0b670964b0f42"
-NEW_NODE_BLOB="5486aadb4e61dbafdcd23f0d17e67b83c7f7ad14"
+NEW_NODE_BLOB="f172bd22e64c1d1ea1ca8ecc7b61ca392dc07d2f"
 log(){ echo "[StreamForge v14.04] $*"; }
 die(){ echo "[StreamForge v14.04] ERROR: $*" >&2; exit 1; }
 [[ "$TEST" == 1 || $EUID -eq 0 ]] || die "root required"
@@ -63,7 +63,6 @@ FILES=(
   app/templates/nodes.html
   app/templates/notifications.html
   app/templates/player.html
-  app/templates/playlist_order.html
   app/templates/providers.html
   app/templates/provider_form.html
   app/templates/system_branding.html
@@ -702,8 +701,8 @@ for relative, markers in {
         'ALTER TABLE channels ADD COLUMN channel_no INTEGER',
         'CREATE INDEX IF NOT EXISTS ix_channels_channel_no ON channels(channel_no)',
     ),
-    'app/templates/playlist_order.html': ('STREAMFORGE_ORDER_EDITORS_READ_ONLY_V1401',),
-    'app/templates/category_channels.html': ('STREAMFORGE_ORDER_EDITORS_READ_ONLY_V1401',),
+
+    'app/templates/category_channels.html': ('STREAMFORGE_CHANNEL_NO_GLOBAL_ORDER_V1404',),
 }.items():
     staged = (root / relative).read_text(encoding='utf-8')
     for marker in markers:

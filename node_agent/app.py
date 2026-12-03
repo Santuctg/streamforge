@@ -12648,6 +12648,8 @@ body.node-channel-log-open{overflow:hidden}.node-channel-log-overlay{position:fi
 .channel-editor-form .identity-compact-row>.failback-toggle{height:38px;min-height:38px;padding:0 12px;align-self:end;white-space:nowrap}
 .channel-editor-form .identity-compact-row>.compact-field{display:grid;grid-template-rows:14px 38px;gap:5px;width:100%;font-size:12px}
 .channel-editor-form .identity-compact-row input,.channel-editor-form .identity-compact-row select{height:38px!important;min-height:38px!important;padding:0 10px!important}
+/* STREAMFORGE_FAILBACK_SQUARE_TICK_V1408: keep the failback checkbox a small square so the checked tick mark renders as a square, not a stretched pill. */
+.channel-editor-form .identity-compact-row .failback-toggle input[type=checkbox]{width:16px!important;height:16px!important;min-height:16px!important;padding:0!important;flex:0 0 auto!important}
 .channel-editor-form .program-field select{width:100%;min-width:0;padding-right:28px!important}
 .channel-editor-form .stream-source-row{grid-template-columns:62px minmax(340px,700px) minmax(130px,210px) auto;min-height:52px;padding:7px 12px}
 .channel-editor-form .stream-source-url{display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px;align-items:center}

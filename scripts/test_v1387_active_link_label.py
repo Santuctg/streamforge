@@ -10,7 +10,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 template = (ROOT / "app/templates/channels.html").read_text(encoding="utf-8")
 assert "STREAMFORGE_MAIN_ACTIVE_LINK_LABEL_V1387" in template
-assert "'Main Server #' ~ (active_input_index + 1)" in template
+assert "'Main Server #' ~ (((channel.active_input_index or 0) | int) + 1)" in template
+assert 'active_input_index + 1' not in template  # must not rely on JSON-only context key
 # cluster summary, cluster menu entry, single link and no-node fallback
 assert template.count("active_link_label if") == 3
 assert template.count("<b>{{ active_link_label }}</b>") == 1

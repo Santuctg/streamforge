@@ -550,6 +550,16 @@ body.channel-log-open{overflow:hidden}.channel-log-overlay{position:fixed;inset:
 .channel-editor-form .form-grid>label>input[name="slug"]{
   max-width:560px;
 }
+/* STREAMFORGE_IDENTITY_ONE_LINE_V1408: Name, Channel No. and Slug share one
+   row on desktop widths instead of stacking two per line. */
+@media(min-width:981px){
+  .channel-editor-form .form-grid>label:has(>input[name="name"]),
+  .channel-editor-form .form-grid>label:has(>input[name="channel_no"]),
+  .channel-editor-form .form-grid>label:has(>input[name="slug"]){
+    grid-column:span 4;
+    max-width:none;
+  }
+}
 .channel-editor-form input[name="program_id"],
 .channel-editor-form input[name="failback_interval"],
 .channel-editor-form input[name="video_bitrate"],
@@ -707,6 +717,16 @@ body.channel-log-open{overflow:hidden}.channel-log-overlay{position:fixed;inset:
 }
 .channel-editor-form .identity-compact-row input,
 .channel-editor-form .identity-compact-row select{height:38px!important;min-height:38px!important;padding:0 10px!important}
+/* STREAMFORGE_FAILBACK_SQUARE_TICK_V1408: the compact-row field sizing must not
+   stretch the failback checkbox into a tall green pill — keep it a small square
+   so the standard checked tick mark renders as a square. */
+.channel-editor-form .identity-compact-row .failback-toggle input[type=checkbox]{
+  width:16px!important;
+  height:16px!important;
+  min-height:16px!important;
+  padding:0!important;
+  flex:0 0 auto!important;
+}
 .channel-editor-form .stream-source-row{
   grid-template-columns:62px minmax(360px,720px) minmax(140px,220px) auto;
   min-height:52px;

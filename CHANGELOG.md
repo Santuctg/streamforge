@@ -1,3 +1,8 @@
+## 14.08 - 2026-12-03
+
+- Channel editor form fixes: the "Return automatically to input 1" checkbox renders as a small square with the standard tick mark again (the compact-row field sizing no longer stretches it into a tall pill), and Name, Channel No. and Slug share one row on desktop widths (Main and Node).
+- Removed the leftover "Custom playlist hierarchy" note from the playlist form.
+
 ## 14.07 - 2026-12-03
 
 - Restored the playlist create page route (`GET /playlists/new`) that was accidentally dropped while removing the channel-order options — clicking "Create playlist" returned 405 Method Not Allowed on v14.05/v14.06.
