@@ -5,7 +5,7 @@
 <style>
 .user-notification-settings{display:grid;grid-template-columns:minmax(210px,1.2fr) minmax(170px,1fr) minmax(190px,.9fr) minmax(190px,.9fr);gap:12px;align-items:stretch;padding:14px;border:1px solid var(--sf-bd-315f75);border-radius:10px;background:var(--sf-bg-0c171f)}.user-notification-settings>label{min-width:0;margin:0}.user-notification-settings>.check{display:grid!important;grid-template-columns:18px minmax(0,1fr)!important;align-items:start!important;gap:9px!important;padding:11px!important;border:1px solid var(--line)!important;border-radius:8px!important;background:var(--sf-bg-0b1118)!important}.user-notification-settings>.check input{width:16px!important;height:16px!important;margin:2px 0 0!important}.user-notification-settings>.check span{display:grid;gap:3px}.user-notification-settings>.check small{color:var(--muted);font-size:10px}@media(max-width:1100px){.user-notification-settings{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.user-notification-settings{grid-template-columns:1fr}}
 </style>
-<form class="form-layout" method="post" data-playlist-order-form data-current-playlist-order='{{ user.playlist_order or "[]" if user else "[]" }}' action="{{ '/users/' ~ user.id ~ '/edit' if user and user.id else '/users/new' }}" data-user-delivery-form>
+<form class="form-layout" method="post" action="{{ '/users/' ~ user.id ~ '/edit' if user and user.id else '/users/new' }}" data-user-delivery-form>
 {% if error %}<div class="alert danger wide">{{ error }}</div>{% endif %}
 <section class="panel form-section"><div class="panel-head"><div><h2>Account</h2><p>A random secure token is generated automatically.</p></div></div>
 <div class="form-grid">
@@ -53,13 +53,6 @@
 <div class="channel-checks" data-user-channel-list>
 {% for channel in channels %}<label data-channel-node-ids="{{ channel.nodes|map(attribute='id')|join(',') }}" data-channel-name="{{ channel.name }}"><input type="checkbox" name="channel_ids" value="{{ channel.id }}" {% if user and channel in user.channels %}checked{% endif %}><span><b>{{ channel.name }}</b><small>{{ channel.output_type|upper }} · {{ channel.slug }} · {{ channel.nodes|length }} node(s)</small></span></label>{% else %}<p class="empty">Create a channel first.</p>{% endfor %}
 </div>
-<div class="playlist-order-box">
-  <div class="panel-head compact-head"><div><h3>Playlist channel order</h3><p>Channel order is global (Channel No.). This user form decides which channels are included, not their order.</p></div></div>
-  <!-- STREAMFORGE_ORDER_EDITORS_READ_ONLY_V1401: legacy drag editor removed; order is global -->
-  <ul class="global-channel-list">
-  {% for channel in ordered_channels %}<li><span class="mono">{{ channel.channel_no or '—' }}</span> {{ channel.name }}</li>{% endfor %}
-  </ul>
-</div>
 </section>
 <div class="form-actions"><a class="button" href="/users">Cancel</a><button class="button primary">Save user</button></div>
 </form>
@@ -82,7 +75,6 @@
     channels.hidden = !visible;
     channels.setAttribute('aria-hidden', visible ? 'false' : 'true');
     channels.querySelectorAll('input, button, select, textarea').forEach((control) => {
-      if (control.matches('[name="playlist_order"]')) return;
       control.disabled = !visible;
     });
     if (visible) {

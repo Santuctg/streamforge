@@ -1,3 +1,7 @@
+## 14.05 - 2026-12-03
+
+- Removed every remaining channel-order option from the Main panel and Node panel: the playlist "Edit order"/"Edit hierarchy" pages, the category and user order panels, and the Node order page are gone. Ordering is fully global via Channel No.
+
 ## 14.04 - 2026-12-03
 
 - Viewer-facing playlist numbers now match the operator's Channel No.: Xtream `num` and M3U `tvg-chno` carry it on Main and Node, so Android apps that switch channels by number land on the right channel.

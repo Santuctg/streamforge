@@ -23,7 +23,7 @@
 <p class="empty playlist-channel-search-empty" data-user-channel-search-empty hidden>No channels match this search.</p>
 </section>
 {% if playlist and playlist.id %}
-<section class="panel playlist-global-order-note main-playlist-order-note"><div><b>Custom playlist hierarchy</b><small>Set this profile's own category order and channel order without changing the global Categories page.</small></div><a class="button small" href="/playlists/{{ playlist.id }}/order">Edit hierarchy</a></section>
+
 {% else %}
 <section class="panel playlist-global-order-note main-playlist-order-note"><div><b>Custom playlist hierarchy</b><small>Save the playlist first, then arrange its categories and channels.</small></div></section>
 {% endif %}

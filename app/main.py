@@ -13107,9 +13107,6 @@ def category_channels_page(
         db,
         category=category,
         channels=channels,
-        # STREAMFORGE_ORDER_EDITORS_READ_ONLY_V1401:
-        # The per-category drag editor is read-only now; global order rules.
-        ordered_channels=ordered_globally(channels),
         error=error,
         message=message,
     )
@@ -14560,35 +14557,6 @@ def sync_main_channel_catalogue_order(
             by_id[channel_id].sort_order = position * 10
 
 
-def playlist_hierarchy_context(
-    playlist: PlaylistProfile,
-    *,
-    message: str = "",
-    error: str = "",
-) -> dict[str, object]:
-    ordered = ordered_playlist_channels(playlist)
-    category_order = parse_playlist_category_order(playlist.category_order, ordered)
-    grouped: dict[str, dict[str, object]] = {}
-    for channel in ordered:
-        key = channel_category_key(channel)
-        category = getattr(channel, "category", None)
-        name = str(getattr(category, "name", "") or "").strip() or "Uncategorized"
-        grouped.setdefault(key, {"key": key, "name": name, "channels": []})["channels"].append(channel)
-    groups = [grouped[key] for key in category_order if key in grouped]
-    return {
-        "playlist": playlist,
-        "groups": groups,
-        # STREAMFORGE_ORDER_EDITORS_READ_ONLY_V1401:
-        # The playlist order editor is read-only now; global order rules.
-        "ordered_channels": ordered_playlist_channels(playlist),
-        "category_order_json": json.dumps([group["key"] for group in groups], separators=(",", ":")),
-        "channel_order_json": json.dumps([channel.id for channel in ordered], separators=(",", ":")),
-        "message": message,
-        "error": error,
-    }
-
-
-@app.get("/playlists/new", response_class=HTMLResponse, dependencies=[Depends(permission_required("stream_users.create"))])
 def playlist_new_page(request: Request, db: Session = Depends(get_db)):
     return render(request, "playlist_form.html", db, **playlist_form_context(db, None))
 
@@ -14695,46 +14663,6 @@ def playlist_update(
         details={"playlist": playlist.name, "channels": len(effective_channels), "content_mode": "all_enabled" if all_enabled else "custom"},
     )
     return playlist_redirect(message="Playlist profile updated")
-
-
-@app.get("/playlists/{playlist_id}/order", response_class=HTMLResponse, dependencies=[Depends(permission_required("stream_users.edit"))])
-def playlist_order_page(
-    playlist_id: int,
-    request: Request,
-    message: str = "",
-    error: str = "",
-    db: Session = Depends(get_db),
-):
-    playlist = db.get(PlaylistProfile, playlist_id)
-    if not playlist:
-        raise HTTPException(404)
-    return render(
-        request,
-        "playlist_order.html",
-        db,
-        **playlist_hierarchy_context(playlist, message=message, error=error),
-    )
-
-
-@app.post("/playlists/{playlist_id}/order", dependencies=[Depends(permission_required("stream_users.edit"))])
-def playlist_order_save(
-    playlist_id: int,
-    request: Request,
-    category_order: str = Form("[]"),
-    playlist_order: str = Form("[]"),
-    db: Session = Depends(get_db),
-):
-    # STREAMFORGE_ORDER_EDITORS_READ_ONLY_V1401:
-    # Channel order is global (Channel No.). The legacy per-playlist hierarchy
-    # editor is read-only, so this endpoint no longer persists any order.
-    playlist = db.get(PlaylistProfile, playlist_id)
-    if not playlist:
-        raise HTTPException(404)
-    return RedirectResponse(
-        f"/playlists/{playlist.id}/order?message=" + quote_plus("Channel order is global and cannot be edited here"),
-        status_code=303,
-    )
-
 
 @app.post("/playlists/{playlist_id}/delete", dependencies=[Depends(permission_required("stream_users.delete"))])
 def playlist_delete(playlist_id: int, request: Request, db: Session = Depends(get_db)):
@@ -15027,7 +14955,6 @@ def user_new_page(request: Request, db: Session = Depends(get_db)):
         user=None,
         playlists=playlists,
         channels=channels,
-        ordered_channels=ordered_globally(channels),
         nodes=nodes,
         remote_nodes=remote_nodes,
         error=None,
@@ -15153,7 +15080,7 @@ def user_create(
             "channels": [item for item in all_channels if item.id in set(effective_ids)],
             "nodes": [item for item in nodes if item.id in set(effective_node_ids)], "id": None,
         })()
-        return render(request, "user_form.html", db, user=draft, playlists=playlists, channels=all_channels, ordered_channels=ordered_globally(all_channels), nodes=nodes, remote_nodes=remote_nodes, error=str(exc))
+        return render(request, "user_form.html", db, user=draft, playlists=playlists, channels=all_channels, nodes=nodes, remote_nodes=remote_nodes, error=str(exc))
     allowed_nodes = db.scalars(select(Node).where(Node.id.in_(effective_node_ids), Node.enabled.is_(True))).all() if mode == "central" and effective_node_ids else []
     user = StreamUser(
         name=name.strip() or clean_xtream_username or "Streaming user", token=secrets.token_urlsafe(32),
@@ -15188,7 +15115,6 @@ def user_edit_page(user_id: int, request: Request, db: Session = Depends(get_db)
         user=user,
         playlists=db.scalars(select(PlaylistProfile).order_by(PlaylistProfile.name)).all(),
         channels=channels,
-        ordered_channels=ordered_globally(channels),
         nodes=nodes,
         remote_nodes=[item for item in nodes if item.node_type == "remote"],
         error=None,
@@ -15247,7 +15173,7 @@ def user_update(
     except ValueError as exc:
         all_channels = db.scalars(select(Channel).order_by(Channel.name)).all()
         nodes = db.scalars(select(Node).where(Node.enabled.is_(True)).order_by(Node.node_type, Node.name)).all()
-        return render(request, "user_form.html", db, user=user, playlists=db.scalars(select(PlaylistProfile).order_by(PlaylistProfile.name)).all(), channels=all_channels, ordered_channels=ordered_globally(all_channels), nodes=nodes, remote_nodes=[item for item in nodes if item.node_type == "remote"], error=str(exc))
+        return render(request, "user_form.html", db, user=user, playlists=db.scalars(select(PlaylistProfile).order_by(PlaylistProfile.name)).all(), channels=all_channels, nodes=nodes, remote_nodes=[item for item in nodes if item.node_type == "remote"], error=str(exc))
     user.name = name.strip() or clean_xtream_username or user.name
     user.xtream_username = clean_xtream_username
     user.xtream_password_hash = xtream_password_hash

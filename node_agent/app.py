@@ -8109,8 +8109,6 @@ def _panel_playlists_page(user: PanelAccessUser, message: str = "", error: str =
         actions: list[str] = []
         if _has_panel_permission(user, "stream_users.edit"):
             actions.append(f'<a class="btn" href="/panel/playlists/{urllib.parse.quote(profile.token, safe="")}/edit">Edit</a>')
-            if count:
-                actions.append(f'<a class="btn" href="/panel/playlists/{urllib.parse.quote(profile.token, safe="")}/order">Edit order</a>')
         if _has_panel_permission(user, "stream_users.delete"):
             actions.append(
                 f'<form class="inline" method="post" action="/panel/playlists/{urllib.parse.quote(profile.token, safe="")}/delete" '
@@ -11929,35 +11927,6 @@ async def node_panel_stream_user_create(request: Request):
     return RedirectResponse(f"/panel/users?message={urllib.parse.quote_plus(message)}", status_code=303)
 
 
-def _panel_playlist_order_page(user: PanelAccessUser, target: NodeUserConfig | NodePlaylistConfig, error: str = "", *, profile_mode: bool = False) -> str:
-    # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: the legacy drag editor is removed;
-    # channel order is global (Channel No.) and this page is read-only.
-    channels = _effective_profile_channels(target) if profile_mode else _effective_user_channels(target)
-    back_url = "/panel/playlists" if profile_mode else "/panel/users"
-    display_name = str(getattr(target, "name", "") or getattr(target, "username", "") or ("Playlist" if profile_mode else "Playlist user"))
-    channel_items = "".join(
-        f'<li><span class="mono">{item.stream_id if item.stream_id is not None else "—"}</span><span>{html.escape(item.name)}</span></li>'
-        for item in channels
-    ) or '<li class="empty">No channels are available.</li>'
-    error_html = f'<div class="err">{html.escape(error)}</div>' if error else ""
-    content = f'''{error_html}
-<div class="toolbar"><div><h2>Custom playlist hierarchy</h2><small>{html.escape(display_name)} · channel order is global (Channel No.).</small></div><a class="btn" href="{back_url}">Back</a></div>
-<p class="muted">Channel order is global (Channel No.). This playlist decides which channels are included, not their order.</p>
-<ul class="global-channel-list">{channel_items}</ul>
-<div class="form-actions"><a class="btn" href="{back_url}">Back</a></div>'''
-    # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: scoped read-only list styling,
-    # mirroring app/static/style.css's .global-channel-list rule.
-    order_css = '''<style>
-.global-channel-list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--surface);overflow:hidden;max-height:420px;overflow-y:auto}
-.global-channel-list li{display:flex;align-items:center;gap:12px;padding:10px 13px;border-top:1px solid var(--line)}
-.global-channel-list li:first-child{border-top:0}
-.global-channel-list li>.mono{min-width:34px;display:grid;place-items:center;height:26px;border-radius:7px;background:#17352f;color:#83e4ca;font-weight:700;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
-.global-channel-list li>span:last-child{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.global-channel-list li.empty{color:var(--muted);justify-content:center}
-</style>'''
-    return _node_panel_document(user, "Playlist order", content, active=("playlists" if profile_mode else "users"), extra_head=order_css)
-
-
 def _node_user_xtream_url_with_credentials(user: NodeUserConfig, username: str, password: str = "", user_type: str | None = None) -> str:
     """Rebuild a Node-local Xtream URL while retaining an unchanged password safely."""
     saved = manager.current_xtream_output_url(user) or str(user.xtream_output_url or "").strip()
@@ -12129,60 +12098,24 @@ def node_panel_stream_user_delete(token: str, request: Request):
 
 
 @app.get("/panel/users/{token}/order", response_class=HTMLResponse)
-def node_panel_playlist_order(token: str, request: Request):
-    user = require_node_panel_user(request, "stream_users.edit")
-    with manager.lock:
-        target = manager.users.get(token)
-    if not target:
-        raise HTTPException(404, "Playlist user not found")
-    return HTMLResponse(_panel_playlist_order_page(user, target))
-
+async def node_panel_playlist_order(token: str, request: Request):
+    """STREAMFORGE_NODE_GLOBAL_ORDER_V1401: channel order is global — removed."""
+    return RedirectResponse("/panel/users", status_code=303)
 
 @app.post("/panel/users/{token}/order", response_class=HTMLResponse)
 async def node_panel_playlist_order_save(token: str, request: Request):
-    # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: saved per-user channel order is
-    # neutralized; the legacy write is now a no-op redirect back to the
-    # read-only global order view.
-    user = require_node_panel_user(request, "stream_users.edit")
-    with manager.lock:
-        target = manager.users.get(token)
-    if not target:
-        raise HTTPException(404, "Playlist user not found")
-    if target.source != "node_local":
-        raise HTTPException(409, "Main-synchronized users are read-only; create a Node-local playlist user")
-    return RedirectResponse(
-        f"/panel/users/{urllib.parse.quote(token, safe='')}/order?message="
-        + urllib.parse.quote_plus("Channel order is global (Channel No.); saved playlist order is read-only"),
-        status_code=303,
-    )
-
+    """STREAMFORGE_NODE_GLOBAL_ORDER_V1401: channel order is global — removed."""
+    return RedirectResponse("/panel/users", status_code=303)
 
 @app.get("/panel/playlists/{token}/order", response_class=HTMLResponse)
-def node_panel_profile_order(token: str, request: Request):
-    user = require_node_panel_user(request, "stream_users.edit")
-    with manager.lock:
-        profile = manager.playlists.get(token)
-    if not profile:
-        raise HTTPException(404, "Playlist not found")
-    return HTMLResponse(_panel_playlist_order_page(user, profile, profile_mode=True))
-
+async def node_panel_playlist_order(token: str, request: Request):
+    """STREAMFORGE_NODE_GLOBAL_ORDER_V1401: channel order is global — removed."""
+    return RedirectResponse("/panel/playlists", status_code=303)
 
 @app.post("/panel/playlists/{token}/order", response_class=HTMLResponse)
-async def node_panel_profile_order_save(token: str, request: Request):
-    # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: saved playlist channel order is
-    # neutralized; the legacy write is now a no-op redirect back to the
-    # read-only global order view.
-    user = require_node_panel_user(request, "stream_users.edit")
-    with manager.lock:
-        profile = manager.playlists.get(token)
-    if not profile:
-        raise HTTPException(404, "Playlist not found")
-    return RedirectResponse(
-        f"/panel/playlists/{urllib.parse.quote(token, safe='')}/order?message="
-        + urllib.parse.quote_plus("Channel order is global (Channel No.); saved playlist order is read-only"),
-        status_code=303,
-    )
-
+async def node_panel_playlist_order_save(token: str, request: Request):
+    """STREAMFORGE_NODE_GLOBAL_ORDER_V1401: channel order is global — removed."""
+    return RedirectResponse("/panel/playlists", status_code=303)
 
 @app.get("/panel/sessions", response_class=HTMLResponse)
 def node_panel_sessions(request: Request, channel: str = "", user: str = "", message: str = "", error: str = ""):

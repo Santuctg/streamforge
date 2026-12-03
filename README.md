@@ -12,6 +12,7 @@
 > **Typical use:** One **Main Server** encodes every channel once; several **Remote Nodes** in other data centres relay those channels and serve the viewers, with per-user connection limits, IP/ASN access policies and automatic node selection.
 
 **v14.03:** Fixed the Updates page Internal Server Error from the v14.02 Atom fallback.
+>\n> **v14.05:** Every channel-order option removed from the Main and Node panels — ordering is global via Channel No.
 >\n> **v14.04:** Viewer playlist numbers (Xtream num / M3U tvg-chno) now match the editable Channel No., so apps that switch by number work.
 >\n> **v14.02:** The update checker survives GitHub releases-list lag via an Atom feed fallback.
 >\n> **v14.01:** Channels now have one global, editable Channel No. — the same number everywhere (playlists, Web Player, user panel, Node); drag editors are read-only views.
@@ -199,20 +200,20 @@ This is a **host-installed application**, **not a Docker Compose stack**. Review
 
 ### 1. Download the versioned package
 
-Download `streamforge-X.YY.zip` from **[Releases](https://github.com/Santuctg/streamforge/releases/tag/v14.04)** and check it:
+Download `streamforge-X.YY.zip` from **[Releases](https://github.com/Santuctg/streamforge/releases/tag/v14.05)** and check it:
 
 ```bash
 cd /root
-curl -fL -o streamforge-14.04.zip \
-  https://github.com/Santuctg/streamforge/releases/download/v14.03/streamforge-14.04.zip
-sha256sum streamforge-14.04.zip
+curl -fL -o streamforge-14.05.zip \
+  https://github.com/Santuctg/streamforge/releases/download/v14.03/streamforge-14.05.zip
+sha256sum streamforge-14.05.zip
 ```
 
 ### 2a. Fresh install (new server only)
 
 ```bash
-unzip -q streamforge-14.04.zip -d /root
-sudo bash /root/streamforge-14.04/scripts/install.sh
+unzip -q streamforge-14.05.zip -d /root
+sudo bash /root/streamforge-14.05/scripts/install.sh
 ```
 
 Open `http://SERVER_IP` and sign in as **`admin` / `ChangeMe123!`**. The Panel then requires a new password of at least 12 characters before anything else.
@@ -220,7 +221,7 @@ Open `http://SERVER_IP` and sign in as **`admin` / `ChangeMe123!`**. The Panel t
 ### 2b. Upgrade an existing server
 
 ```bash
-sudo streamforge-update --force /root/streamforge-14.04.zip
+sudo streamforge-update --force /root/streamforge-14.05.zip
 ```
 
 Releases are applied **in order** — each updater accepts only the previous version and rolls back automatically on failure. **Never run `install.sh` on an existing server.**
