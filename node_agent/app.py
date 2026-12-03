@@ -17338,7 +17338,10 @@ def node_player_api(request: Request, username: str, password: str, action: str 
             base = _node_public_base(request)
             rows.append({
                 # STREAMFORGE_CHANNEL_NO_VIEWER_NUM_V1404: apps switch by this
-                "num": int(getattr(channel, "channel_no", 0) or index), "name": channel.name, "stream_type": "live",
+                # STREAMFORGE_NODE_PLAYLIST_DISPLAY_NUM_V1409: use the Node display
+                # number (local 1..N, Main = Channel No. + N) so Node-local and
+                # Main rows never collide in the app's channel switcher.
+                "num": int(getattr(channel, "stream_id", 0) or index), "name": channel.name, "stream_type": "live",
                 "stream_id": _node_stream_id(channel), "stream_icon": _node_channel_logo_public_url(channel.logo_url, request),
                 "epg_channel_id": channel.slug or channel.key, "added": "0",
                 "category_id": cat_id, "category_ids": category_ids, "custom_sid": playback_session_id, "tv_archive": 0,
@@ -17375,7 +17378,8 @@ def node_xtream_m3u(request: Request, username: str, password: str, type: str = 
         logo = _node_channel_logo_public_url(channel.logo_url, request).replace('"', '%22').replace("\n", " ")
         logo_attr = f' tvg-logo="{logo}"' if logo else ""
         group = (channel.category or "Uncategorized").replace('"', "'").replace("\n", " ")
-        lines.append(f'#EXTINF:-1 tvg-chno="{getattr(channel, "channel_no", 0) or _node_stream_id(channel)}" tvg-id="{channel.slug}"{logo_attr} group-title="{group}",{channel.name}')
+        # STREAMFORGE_NODE_PLAYLIST_DISPLAY_NUM_V1409: Node display number, not the raw Channel No.
+        lines.append(f'#EXTINF:-1 tvg-chno="{getattr(channel, "stream_id", 0) or _node_stream_id(channel)}" tvg-id="{channel.slug}"{logo_attr} group-title="{group}",{channel.name}')
         playback_key = issue_node_playback_key(user, channel, request, playback_session_id)
         lines.append(f"{base}/node-play/{playback_key}/{_node_stream_id(channel)}/master.m3u8")
     download_name = re.sub(r"[^A-Za-z0-9._-]+", "-", user.username).strip("-._")[:80] or "playlist"
@@ -17440,7 +17444,8 @@ def direct_node_playlist(token: str, request: Request):
         logo = _node_channel_logo_public_url(channel.logo_url, request).replace('"', '%22').replace("\n", " ")
         logo_attr = f' tvg-logo="{logo}"' if logo else ""
         group = channel.category.replace('"', "'").replace("\n", " ")
-        lines.append(f'#EXTINF:-1 tvg-chno="{getattr(channel, "channel_no", 0) or _node_stream_id(channel)}" tvg-id="{channel.slug}"{logo_attr} group-title="{group}",{channel.name}')
+        # STREAMFORGE_NODE_PLAYLIST_DISPLAY_NUM_V1409: Node display number, not the raw Channel No.
+        lines.append(f'#EXTINF:-1 tvg-chno="{getattr(channel, "stream_id", 0) or _node_stream_id(channel)}" tvg-id="{channel.slug}"{logo_attr} group-title="{group}",{channel.name}')
         playback_key = issue_node_playback_key(user, channel, request, playback_session_id)
         lines.append(f"{base}/node-play/{playback_key}/{_node_stream_id(channel)}/master.m3u8")
     return PlainTextResponse("\n".join(lines) + "\n", media_type="audio/x-mpegurl", headers={"Cache-Control": "no-store, no-cache, must-revalidate"})

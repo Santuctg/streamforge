@@ -1,3 +1,7 @@
+## 14.09 - 2026-12-03
+
+- Node viewer playlists (Xtream get_live_streams `num` and both M3U `tvg-chno` outputs) now carry the Node display number — local channels 1..N and Main channels Channel No. + N — matching the Node panel instead of the raw Main Channel No. A Node-local #1 and a Main Channel No. 1 no longer both appear as channel 1 in player apps.
+
 ## 14.08 - 2026-12-03
 
 - Channel editor form fixes: the "Return automatically to input 1" checkbox renders as a small square with the standard tick mark again (the compact-row field sizing no longer stretches it into a tall pill), and Name, Channel No. and Slug share one row on desktop widths (Main and Node).
