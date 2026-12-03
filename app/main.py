@@ -14557,6 +14557,7 @@ def sync_main_channel_catalogue_order(
             by_id[channel_id].sort_order = position * 10
 
 
+@app.get("/playlists/new", response_class=HTMLResponse, dependencies=[Depends(permission_required("stream_users.create"))])
 def playlist_new_page(request: Request, db: Session = Depends(get_db)):
     return render(request, "playlist_form.html", db, **playlist_form_context(db, None))
 

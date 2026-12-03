@@ -15,6 +15,7 @@ main = (ROOT / "app/main.py").read_text(encoding="utf-8")
 check("playlist_order_page removed", "playlist_order_page" not in main)
 check("playlist_order_save removed", "playlist_order_save" not in main)
 check("playlist_hierarchy_context removed", "playlist_hierarchy_context" not in main)
+check("playlist create GET route kept", '@app.get("/playlists/new"' in main)
 check("no ordered_channels render args", "ordered_channels=ordered_globally" not in main)
 
 for tpl in ("playlist_order.html",):

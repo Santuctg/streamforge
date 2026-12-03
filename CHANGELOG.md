@@ -1,3 +1,7 @@
+## 14.07 - 2026-12-03
+
+- Restored the playlist create page route (`GET /playlists/new`) that was accidentally dropped while removing the channel-order options — clicking "Create playlist" returned 405 Method Not Allowed on v14.05/v14.06.
+
 ## 14.06 - 2026-12-03
 
 - Fixed template shipping: `users.html` and `playlist_form.html` were missing from the updater package list, so the "Edit order" removal and playlist form cleanup never installed on servers. Both now ship.
