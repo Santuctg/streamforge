@@ -9926,7 +9926,7 @@ def _github_latest_release(*, force_refresh: bool = False) -> dict[str, str]:
             "https://github.com/Santuctg/streamforge/releases.atom",
             headers={"Accept": "application/atom+xml", "User-Agent": f"StreamForge-Main/{APP_VERSION}"},
         )
-        with urllib.request.urlopen(atom_request, timeout=12) as response:
+        with urllib.request.urlopen(atom_request, timeout=6) as response:
             atom_body = response.read(2 * 1024 * 1024).decode("utf-8", "replace")
         atom_versions = []
         for match in re.finditer(r"<title>([^<]{1,200})</title>", atom_body):
@@ -9942,7 +9942,7 @@ def _github_latest_release(*, force_refresh: bool = False) -> dict[str, str]:
                 f"https://api.github.com/repos/Santuctg/streamforge/releases/tags/v{candidate_version}",
                 headers={"Accept": "application/vnd.github+json", "User-Agent": f"StreamForge-Main/{APP_VERSION}"},
             )
-            with urllib.request.urlopen(tag_request, timeout=12) as response:
+            with urllib.request.urlopen(tag_request, timeout=6) as response:
                 tag_release = json.loads(response.read(2 * 1024 * 1024).decode("utf-8"))
             if not isinstance(tag_release, dict) or tag_release.get("draft") or tag_release.get("prerelease"):
                 continue

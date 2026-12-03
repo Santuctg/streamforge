@@ -1,3 +1,8 @@
+## 14.06 - 2026-12-03
+
+- Fixed template shipping: `users.html` and `playlist_form.html` were missing from the updater package list, so the "Edit order" removal and playlist form cleanup never installed on servers. Both now ship.
+- Hardened the update checker timeouts (list 12s, Atom 6s, tag 6s) so the worst case stays under the 30s worker limit even when GitHub is slow.
+
 ## 14.05 - 2026-12-03
 
 - Removed every remaining channel-order option from the Main panel and Node panel: the playlist "Edit order"/"Edit hierarchy" pages, the category and user order panels, and the Node order page are gone. Ordering is fully global via Channel No.
