@@ -11609,6 +11609,31 @@ def node_channel_errors_json(key: str, request: Request, page: int = 1, page_siz
     # STREAMFORGE_NODE_MAIN_SHARED_LOG_SOURCE_HIDDEN_V87
     hide_source = str(runtime.config.catalog_owner or "main").strip().lower() == "main"
     source = "" if hide_source else _source_endpoint(runtime.config.input_url)
+    # STREAMFORGE_CHANNEL_LOG_ACTIVE_INPUT_SOURCE_V1410: derive the Source
+    # column from the input the event actually happened on (failover/failback
+    # and start events name their input) instead of always showing input #1.
+    node_input_endpoints = [
+        _source_endpoint(u) for u in (manager.config_inputs(runtime.config) or [])
+    ]
+
+    def _node_endpoint_for_index(index: int) -> str:
+        if hide_source:
+            return ""
+        if 0 <= index < len(node_input_endpoints) and node_input_endpoints[index]:
+            return node_input_endpoints[index]
+        return source
+
+    def node_row_source(message_lower: str, details_text: str) -> str:
+        match = re.match(r"channel started on input #(\d+)", message_lower)
+        if match:
+            return _node_endpoint_for_index(int(match.group(1)) - 1)
+        match = re.match(r"input failed; switching to source #(\d+)", message_lower)
+        if match:
+            return _node_endpoint_for_index(int(match.group(1)) - 1)
+        if message_lower.startswith("primary input recovered"):
+            return _node_endpoint_for_index(0)
+        return source
+
     if hide_source and current_error:
         current_error = re.sub(r"https?://[^\s]+", "[hidden Main source]", current_error)
     rows = []
@@ -11635,7 +11660,7 @@ def node_channel_errors_json(key: str, request: Request, page: int = 1, page_siz
                 details = re.sub(r"https?://[^\s]+", "[hidden Main source]", details)
         rows.append({
             "server_name": server_name,
-            "source": source,
+            "source": node_row_source(str(item.get("message") or "").lower(), details),
             "action": action,
             "action_class": action_class,
             "level": str(item.get("level") or "info"),

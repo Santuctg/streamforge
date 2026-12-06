@@ -1,3 +1,7 @@
+## 14.10 - 2026-12-06
+
+- Channel stream logs now show the input the event actually happened on in the Source column (Main and Node). Failover rows show the source-2 endpoint, started rows show the input FFmpeg launched with, and failback rows show input 1 — instead of every row always showing input 1's address.
+
 ## 14.09 - 2026-12-03
 
 - Node viewer playlists (Xtream get_live_streams `num` and both M3U `tvg-chno` outputs) now carry the Node display number — local channels 1..N and Main channels Channel No. + N — matching the Node panel instead of the raw Main Channel No. A Node-local #1 and a Main Channel No. 1 no longer both appear as channel 1 in player apps.

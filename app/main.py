@@ -17102,6 +17102,29 @@ def channel_errors_json(
         raise HTTPException(404, "Channel not found")
 
     source = source_endpoint(channel.input_url)
+    # STREAMFORGE_CHANNEL_LOG_ACTIVE_INPUT_SOURCE_V1410: the Source column must
+    # reflect the input the event actually happened on. Failover/failback and
+    # start events name their input (or carry its URL), so derive the endpoint
+    # from the event instead of always showing input #1.
+    input_endpoints = [source_endpoint(u) for u in channel_input_urls(channel)]
+
+    def _endpoint_for_index(index: int) -> str:
+        if 0 <= index < len(input_endpoints):
+            return input_endpoints[index]
+        return source
+
+    def row_source(message_lower: str, details_payload: object, details_text: str) -> str:
+        match = re.match(r"local ffmpeg started on input #(\d+)", message_lower)
+        if match:
+            return _endpoint_for_index(int(match.group(1)) - 1)
+        if message_lower.startswith("input failover switched to source"):
+            raw = details_payload if isinstance(details_payload, str) and details_payload.strip() else details_text
+            endpoint = source_endpoint(raw)
+            return endpoint if endpoint != "Source unavailable" else source
+        if message_lower.startswith("primary input recovered"):
+            return _endpoint_for_index(0)
+        return source
+
     assigned_nodes = node_controller.assigned_nodes(channel)
     local_node = next((item for item in assigned_nodes if item.node_type == "local"), None)
     remote_node_ids = {int(item.id) for item in assigned_nodes if item.node_type == "remote"}
@@ -17154,7 +17177,7 @@ def channel_errors_json(
         rows.append({
             "id": f"main-{item.id}",
             "server_name": server_name,
-            "source": source,
+            "source": row_source(message_lower, details_payload, details_text),
             "action": action,
             "action_class": action_class,
             "level": item.level,
