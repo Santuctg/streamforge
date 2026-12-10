@@ -393,7 +393,10 @@ html[data-theme="light"] .theme-toggle{background:#eef3f7!important;border-color
         enableWorker: true,
         lowLatencyMode: false,
         liveSyncDurationCount: 2,
-        liveMaxLatencyDurationCount: 6,
+        // STREAMFORGE_MAIN_WEBPLAYER_NO_FORCE_LIVE_SEEK_V1411: no liveMaxLatencyDuration
+        // — copy-mode long-GOP sources keep a constant edge delay instead of the
+        // sudden forward jump; gentle playback-rate catch-up keeps latency bounded.
+        maxLiveSyncPlaybackRate: 1.05,
         backBufferLength: 20,
         maxBufferLength: 12,
         maxMaxBufferLength: 16,
@@ -416,7 +419,8 @@ html[data-theme="light"] .theme-toggle{background:#eef3f7!important;border-color
         enableWorker: true,
         lowLatencyMode: false,
         liveSyncDurationCount: 2,
-        liveMaxLatencyDurationCount: 5,
+        // STREAMFORGE_MAIN_WEBPLAYER_NO_FORCE_LIVE_SEEK_V1411: drop the hard
+        // liveMaxLatency seek so playback-rate catch-up engages smoothly.
         maxLiveSyncPlaybackRate: 1.08,
         startFragPrefetch: true,
         backBufferLength: 20,
@@ -441,7 +445,9 @@ html[data-theme="light"] .theme-toggle{background:#eef3f7!important;border-color
       enableWorker: true,
       lowLatencyMode: false,
       liveSyncDurationCount: 2,
-      liveMaxLatencyDurationCount: 5,
+      // STREAMFORGE_MAIN_WEBPLAYER_NO_FORCE_LIVE_SEEK_V1411: no liveMaxLatency
+      // force-seek; gentle catch-up keeps the viewer at the edge without jumps.
+      maxLiveSyncPlaybackRate: 1.08,
       startFragPrefetch: true,
       backBufferLength: 20,
       maxBufferLength: 12,

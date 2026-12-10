@@ -1,3 +1,7 @@
+## 14.11 - 2026-12-10
+
+- Web Player (Main and Node) no longer force-seeks to the live edge when latency exceeds a segment budget. Copy-mode long-GOP sources produce long segments; the hard `liveMaxLatencyDurationCount` cap made playback suddenly jump forward. Playback now keeps a constant edge delay with gentle playback-rate catch-up (`maxLiveSyncPlaybackRate`), so channels no longer skip ahead mid-view.
+
 ## 14.10 - 2026-12-06
 
 - Channel stream logs now show the input the event actually happened on in the Source column (Main and Node). Failover rows show the source-2 endpoint, started rows show the input FFmpeg launched with, and failback rows show input 1 — instead of every row always showing input 1's address.

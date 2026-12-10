@@ -18,7 +18,7 @@ TARGET="14.08"
 HELPER_BIN="${STREAMFORGE_MAIN_HELPER_BIN:-/usr/local/sbin/streamforge-main-system-control}"
 OLD_NODE_BLOB="e7df974d141a30b1f1703d191ac3db5d63d9e040"
 LEGACY_NODE_BLOB="748cd4319e0e6b101f83efddf1b0b670964b0f42"
-NEW_NODE_BLOB="4504acce32a809dc3877ca0edc381ba88565d582"
+NEW_NODE_BLOB="c9c8e08be376be040789cfaf5e61398dcd9396cd"
 log(){ echo "[StreamForge v14.08] $*"; }
 die(){ echo "[StreamForge v14.08] ERROR: $*" >&2; exit 1; }
 [[ "$TEST" == 1 || $EUID -eq 0 ]] || die "root required"
