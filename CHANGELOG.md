@@ -1,3 +1,7 @@
+## 14.14 - 2026-12-10
+
+- Fixed the v14.13 window-start join: hls.js only seeks to a start position when the playhead is behind it, and the seconds-sync config already parked the playhead at the live edge — so the retarget silently never applied. The player now also seeks explicitly to the first fragment position, so playback really begins at the oldest available content (verified live: join latency equals the window length instead of ~1s).
+
 ## 14.13 - 2026-12-10
 
 - Web Player (Main and Node) now begins playback at the oldest available content of the playlist window instead of the live edge: whatever the channel's join time is (1 minute or 10 seconds), the viewer starts from the beginning of the loaded stream and nothing is skipped. Applies to the Node and Main watch players and the Node channel-log preview player.

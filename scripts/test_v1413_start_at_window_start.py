@@ -22,6 +22,8 @@ check("main LEVEL_LOADED retarget", "hls.on(Hls.Events.LEVEL_LOADED" in player a
 check("node web player LEVEL_LOADED retarget", "instance.startLoad(firstStart)" in node)
 check("node preview LEVEL_LOADED retarget", "h.startLoad(firstStart)" in node)
 check("retarget guarded once per load (main)", "startAtWindowStartApplied" in player)
+check("explicit window-start seek (main v14.14)", "video.currentTime = firstStart" in player)
+check("explicit window-start seek (node v14.14)", "video.currentTime=firstStart" in node)
 check("retarget guarded once per load (node)", node.count("startAtWindowStartApplied") >= 2 and "previewStartApplied" in node)
 check("v14.12 seconds-sync kept", "liveSyncDuration" in player and "liveSyncDuration" in node)
 check("v14.11 no-force-seek kept", "liveMaxLatencyDurationCount" not in player and "liveMaxLatencyDurationCount" not in node)

@@ -201,20 +201,20 @@ This is a **host-installed application**, **not a Docker Compose stack**. Review
 
 ### 1. Download the versioned package
 
-Download `streamforge-X.YY.zip` from **[Releases](https://github.com/Santuctg/streamforge/releases/tag/v14.13)** and check it:
+Download `streamforge-X.YY.zip` from **[Releases](https://github.com/Santuctg/streamforge/releases/tag/v14.14)** and check it:
 
 ```bash
 cd /root
-curl -fL -o streamforge-14.13.zip \
-  https://github.com/Santuctg/streamforge/releases/download/v14.06/streamforge-14.13.zip
-sha256sum streamforge-14.13.zip
+curl -fL -o streamforge-14.14.zip \
+  https://github.com/Santuctg/streamforge/releases/download/v14.06/streamforge-14.14.zip
+sha256sum streamforge-14.14.zip
 ```
 
 ### 2a. Fresh install (new server only)
 
 ```bash
-unzip -q streamforge-14.13.zip -d /root
-sudo bash /root/streamforge-14.13/scripts/install.sh
+unzip -q streamforge-14.14.zip -d /root
+sudo bash /root/streamforge-14.14/scripts/install.sh
 ```
 
 Open `http://SERVER_IP` and sign in as **`admin` / `ChangeMe123!`**. The Panel then requires a new password of at least 12 characters before anything else.
@@ -222,7 +222,7 @@ Open `http://SERVER_IP` and sign in as **`admin` / `ChangeMe123!`**. The Panel t
 ### 2b. Upgrade an existing server
 
 ```bash
-sudo streamforge-update --force /root/streamforge-14.13.zip
+sudo streamforge-update --force /root/streamforge-14.14.zip
 ```
 
 Releases are applied **in order** — each updater accepts only the previous version and rolls back automatically on failure. **Never run `install.sh` on an existing server.**
