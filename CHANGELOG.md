@@ -1,3 +1,7 @@
+## 14.13 - 2026-12-10
+
+- Web Player (Main and Node) now begins playback at the oldest available content of the playlist window instead of the live edge: whatever the channel's join time is (1 minute or 10 seconds), the viewer starts from the beginning of the loaded stream and nothing is skipped. Applies to the Node and Main watch players and the Node channel-log preview player.
+
 ## 14.12 - 2026-12-10
 
 - Web Player (Main and Node) joins at the live edge using seconds-based sync (`liveSyncDuration`: 1s, stable fallback 2s) instead of a whole segment behind (`liveSyncDurationCount`). A channel that takes a minute to load now starts at the live edge once loaded, regardless of segment length — join time still includes the newest fragment download (long segments take longer to fetch), but post-join delay is ~1-2s.

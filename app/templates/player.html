@@ -541,6 +541,20 @@ html[data-theme="light"] .theme-toggle{background:#eef3f7!important;border-color
     hls.on(Hls.Events.MEDIA_ATTACHED, () => hls.loadSource(streamUrl));
     hls.on(Hls.Events.FRAG_LOADED, () => { noteHlsData(); fatalErrorCount = 0; });
     hls.on(Hls.Events.LEVEL_UPDATED, noteHlsData);
+    // STREAMFORGE_MAIN_WEBPLAYER_START_AT_WINDOW_START_V1413: whatever the join
+    // time, begin at the oldest available content instead of the live edge —
+    // the first playlist fetch reveals the window start; retarget once.
+    let startAtWindowStartApplied = false;
+    hls.on(Hls.Events.LEVEL_LOADED, (_event, data) => {
+      if (startAtWindowStartApplied) return;
+      const fragments = data?.details?.fragments;
+      if (!fragments || !fragments.length) return;
+      startAtWindowStartApplied = true;
+      const firstStart = fragments[0].start;
+      if (Number.isFinite(firstStart) && firstStart > 0.5) {
+        try { hls.startLoad(firstStart); } catch (_) {}
+      }
+    });
     hls.on(Hls.Events.MANIFEST_PARSED, () => {
       noteHlsData();
       playAutoplaySafe().then((started) => {
