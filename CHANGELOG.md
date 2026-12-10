@@ -1,3 +1,7 @@
+## 14.15 - 2026-12-11
+
+- Fixed the window-start join for real: on the very first playlist load hls.js reports `fragments[0].start == 0` (parser-relative, and 0 **is** the window start), so the v14.13/v14.14 `firstStart > 0.5` guard always skipped the retarget and viewers were dropped at the live edge (skipping the whole 40-50s window — the user's exact complaint). The Web Player now retargets unconditionally and seeks to the actual buffered start once the first segment lands (Main watch player, Node watch player, Node channel-log preview). Verified live A/B: control loaded fragments `[50, 60, …]` (live edge), fixed loads `[0, 10, 20, …]` (window start).
+
 ## 14.14 - 2026-12-10
 
 - Fixed the v14.13 window-start join: hls.js only seeks to a start position when the playhead is behind it, and the seconds-sync config already parked the playhead at the live edge — so the retarget silently never applied. The player now also seeks explicitly to the first fragment position, so playback really begins at the oldest available content (verified live: join latency equals the window length instead of ~1s).

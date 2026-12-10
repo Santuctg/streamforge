@@ -544,20 +544,34 @@ html[data-theme="light"] .theme-toggle{background:#eef3f7!important;border-color
     // STREAMFORGE_MAIN_WEBPLAYER_START_AT_WINDOW_START_V1413: whatever the join
     // time, begin at the oldest available content instead of the live edge —
     // the first playlist fetch reveals the window start; retarget once.
+    // STREAMFORGE_MAIN_WEBPLAYER_WINDOW_START_SEEK_V1415: on the very first
+    // load fragments[0].start is 0 (parser-relative) and 0 IS the window start,
+    // so the old "> 0.5" guard always skipped the retarget and hls.js started
+    // at the live edge (skipping the whole window). Retarget unconditionally
+    // and seek to the actual buffered start once the first segment lands.
     let startAtWindowStartApplied = false;
     hls.on(Hls.Events.LEVEL_LOADED, (_event, data) => {
       if (startAtWindowStartApplied) return;
       const fragments = data?.details?.fragments;
       if (!fragments || !fragments.length) return;
       startAtWindowStartApplied = true;
-      const firstStart = fragments[0].start;
-      if (Number.isFinite(firstStart) && firstStart > 0.5) {
-        // STREAMFORGE_MAIN_WEBPLAYER_WINDOW_START_SEEK_V1414: hls.js only seeks
-        // to the start position when the playhead is behind it, and the
-        // seconds-sync config already parks the playhead near the live edge —
-        // seek explicitly so playback really begins at the window start.
-        try { hls.startLoad(firstStart); } catch (_) {}
-        try { video.currentTime = firstStart; } catch (_) {}
+      const firstStart = Number.isFinite(fragments[0].start) ? fragments[0].start : 0;
+      try { hls.startLoad(firstStart); } catch (_) {}
+      const seekToWindowStart = () => {
+        try {
+          const buffered = video.buffered;
+          if (buffered.length) {
+            video.currentTime = buffered.start(0);
+            return true;
+          }
+        } catch (_) {}
+        return false;
+      };
+      if (!seekToWindowStart()) {
+        const onFragBuffered = () => {
+          if (seekToWindowStart()) hls.off(Hls.Events.FRAG_BUFFERED, onFragBuffered);
+        };
+        hls.on(Hls.Events.FRAG_BUFFERED, onFragBuffered);
       }
     });
     hls.on(Hls.Events.MANIFEST_PARSED, () => {
