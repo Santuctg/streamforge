@@ -392,10 +392,10 @@ html[data-theme="light"] .theme-toggle{background:#eef3f7!important;border-color
       return {
         enableWorker: true,
         lowLatencyMode: false,
-        liveSyncDurationCount: 2,
-        // STREAMFORGE_MAIN_WEBPLAYER_NO_FORCE_LIVE_SEEK_V1411: no liveMaxLatencyDuration
-        // — copy-mode long-GOP sources keep a constant edge delay instead of the
-        // sudden forward jump; gentle playback-rate catch-up keeps latency bounded.
+        // STREAMFORGE_MAIN_WEBPLAYER_EDGE_ZERO_SYNC_V1412: seconds-based sync —
+        // join at the live edge (2s) instead of a full segment behind, even with
+        // copy-mode long segments; gentle catch-up keeps latency bounded.
+        liveSyncDuration: 2,
         maxLiveSyncPlaybackRate: 1.05,
         backBufferLength: 20,
         maxBufferLength: 12,
@@ -418,9 +418,9 @@ html[data-theme="light"] .theme-toggle{background:#eef3f7!important;border-color
       return {
         enableWorker: true,
         lowLatencyMode: false,
-        liveSyncDurationCount: 2,
-        // STREAMFORGE_MAIN_WEBPLAYER_NO_FORCE_LIVE_SEEK_V1411: drop the hard
-        // liveMaxLatency seek so playback-rate catch-up engages smoothly.
+        // STREAMFORGE_MAIN_WEBPLAYER_EDGE_ZERO_SYNC_V1412: seconds-based sync —
+        // join at the live edge (1s); playback-rate catch-up engages smoothly.
+        liveSyncDuration: 1,
         maxLiveSyncPlaybackRate: 1.08,
         startFragPrefetch: true,
         backBufferLength: 20,
@@ -444,9 +444,9 @@ html[data-theme="light"] .theme-toggle{background:#eef3f7!important;border-color
       // through 404/stall reconnects on otherwise healthy channels.
       enableWorker: true,
       lowLatencyMode: false,
-      liveSyncDurationCount: 2,
-      // STREAMFORGE_MAIN_WEBPLAYER_NO_FORCE_LIVE_SEEK_V1411: no liveMaxLatency
-      // force-seek; gentle catch-up keeps the viewer at the edge without jumps.
+      // STREAMFORGE_MAIN_WEBPLAYER_EDGE_ZERO_SYNC_V1412: seconds-based sync —
+      // join at the live edge (1s) instead of two segments behind.
+      liveSyncDuration: 1,
       maxLiveSyncPlaybackRate: 1.08,
       startFragPrefetch: true,
       backBufferLength: 20,

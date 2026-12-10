@@ -1,3 +1,7 @@
+## 14.12 - 2026-12-10
+
+- Web Player (Main and Node) joins at the live edge using seconds-based sync (`liveSyncDuration`: 1s, stable fallback 2s) instead of a whole segment behind (`liveSyncDurationCount`). A channel that takes a minute to load now starts at the live edge once loaded, regardless of segment length — join time still includes the newest fragment download (long segments take longer to fetch), but post-join delay is ~1-2s.
+
 ## 14.11 - 2026-12-10
 
 - Web Player (Main and Node) no longer force-seeks to the live edge when latency exceeds a segment budget. Copy-mode long-GOP sources produce long segments; the hard `liveMaxLatencyDurationCount` cap made playback suddenly jump forward. Playback now keeps a constant edge delay with gentle playback-rate catch-up (`maxLiveSyncPlaybackRate`), so channels no longer skip ahead mid-view.

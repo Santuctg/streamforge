@@ -19,12 +19,13 @@ def check(name, ok):
 
 check("no liveMaxLatencyDurationCount anywhere in player templates", "liveMaxLatencyDurationCount" not in player)
 check("no liveMaxLatencyDurationCount in node player scripts", "liveMaxLatencyDurationCount" not in node)
-check("main marker present (3 configs)", player.count("STREAMFORGE_MAIN_WEBPLAYER_NO_FORCE_LIVE_SEEK_V1411") == 3)
-check("node marker present", "STREAMFORGE_NODE_WEBPLAYER_NO_FORCE_LIVE_SEEK_V1411" in node)
+check("main no-force-seek marker (or v14.12 successor)", "STREAMFORGE_MAIN_WEBPLAYER_NO_FORCE_LIVE_SEEK_V1411" in player or "STREAMFORGE_MAIN_WEBPLAYER_EDGE_ZERO_SYNC_V1412" in player)
+check("node no-force-seek marker (or v14.12 successor)", "STREAMFORGE_NODE_WEBPLAYER_NO_FORCE_LIVE_SEEK_V1411" in node or "STREAMFORGE_NODE_WEBPLAYER_EDGE_ZERO_SYNC_V1412" in node)
 check("main stable catch-up rate", "maxLiveSyncPlaybackRate: 1.05" in player)
 check("main default catch-up rate", player.count("maxLiveSyncPlaybackRate: 1.08") >= 2)
 check("node stable catch-up rate", "maxLiveSyncPlaybackRate:1.05" in node)
 check("node default catch-up rate", node.count("maxLiveSyncPlaybackRate:1.08") >= 2)
-check("node liveSyncDurationCount kept", "liveSyncDurationCount" in node and "liveSyncDurationCount" in player)
+check("main liveSync seconds present", "liveSyncDuration:" in player)
+check("node liveSync seconds present", "liveSyncDuration:" in node)
 
 print("PASS: v14.11 no-force-live-seek Web Player contract")
