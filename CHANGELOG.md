@@ -1,3 +1,11 @@
+## 14.16 - 2026-12-11
+
+- Main watch player and Node watch player now use a custom control bar instead of the native video controls: ▶/⏸, mute, a metallic volume slider, and right-aligned Picture-in-Picture + fullscreen buttons. No seek track, time label or buffered/loading indicator anywhere — a visible rail reads as a loading bar. The channel-log preview player keeps native controls (recording review still needs backward seek).
+- No seeking: there is no seek UI, `←`/`→` are swallowed silently (neither key moves playback), and any scrub — drag, click, the browser's own PiP timeline or programmatic — snaps back to the locked position with no toast. The v14.15 window-start join is preserved: `window.__sfBarLock` marks the player's own seek so it is never snapped back.
+- PiP is feature-detected (`document.pictureInPictureEnabled`); fullscreen falls back to `webkitEnterFullscreen()` on iOS Safari, and a failed request shows the "⛶ Fullscreen চালু করা গেল না" toast instead of failing silently.
+- Volume starts at 30 % when nothing is saved and remembers level + mute across reloads and channel changes (`streamforge.volume` / `streamforge.muted` in `localStorage`). Values are saved only from user handlers, so the autoplay-muted fallback can no longer overwrite a saved preference.
+- The bar auto-hides 5 s after the last pointer/tap interaction while playing, and stays visible while paused or ended (also covers blocked autoplay — ▶ is then the way to start).
+
 ## 14.15 - 2026-12-11
 
 - Fixed the window-start join for real: on the very first playlist load hls.js reports `fragments[0].start == 0` (parser-relative, and 0 **is** the window start), so the v14.13/v14.14 `firstStart > 0.5` guard always skipped the retarget and viewers were dropped at the live edge (skipping the whole 40-50s window — the user's exact complaint). The Web Player now retargets unconditionally and seeks to the actual buffered start once the first segment lands (Main watch player, Node watch player, Node channel-log preview). Verified live A/B: control loaded fragments `[50, 60, …]` (live edge), fixed loads `[0, 10, 20, …]` (window start).

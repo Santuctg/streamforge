@@ -33,6 +33,54 @@
     .player-state-row .theme-toggle{margin-left:0}
     .watch-frame{position:relative;background:#000;border-radius:20px;overflow:hidden;border:1px solid rgba(120,152,190,.14)}
     .watch-frame video{display:block;width:100%;aspect-ratio:16/9;min-height:min(68vh,760px);max-height:82vh;object-fit:contain;background:#000}
+    /* STREAMFORGE_MAIN_PLAYER_CUSTOM_BAR_V1416: custom control bar + toast, ported
+       from the approved demo (no native controls -> identical bar on every browser).
+       No time label and no seek rail by design: no seek UI at all. */
+    .sf-cbar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;
+             padding:10px 14px;background:linear-gradient(transparent,rgba(0,0,0,.88) 42%);
+             opacity:0;transform:translateY(6px);transition:.18s;pointer-events:none}
+    .watch-frame.show .sf-cbar{opacity:1;transform:none;pointer-events:auto}
+    .sf-cbar button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#fff;
+                    width:34px;height:34px;border-radius:10px;font-size:15px;cursor:pointer;flex:0 0 auto}
+    .sf-cbar button:hover{background:rgba(40,224,211,.22);border-color:#28e0d3}
+    .sf-cbar button.on{background:rgba(40,224,211,.3);border-color:#28e0d3}
+    .sf-cbar button svg{display:block}
+    /* right-aligned group: PiP + fullscreen */
+    .sf-cbar #sf-pip{margin-left:auto}
+    .sf-cbar #sf-pip[hidden]+#sf-fs{margin-left:auto}
+    /* metallic volume slider */
+    .sf-vol{
+      -webkit-appearance:none;appearance:none;width:84px;height:9px;flex:0 0 auto;
+      border-radius:6px;outline:none;cursor:pointer;
+      background:linear-gradient(90deg,#eef2f6 0%,#c2ccd6 40%,#171b21 40%,#171b21 100%);
+      box-shadow:inset 0 1px 3px rgba(0,0,0,.85), inset 0 -1px 0 rgba(255,255,255,.07);
+      border:1px solid rgba(255,255,255,.14);
+    }
+    /* the global style.css forces every text input to 40px (!important) and
+       stretches inputs on narrow screens: keep the demo's 9px / 84px slider */
+    .sf-cbar #sf-vol{width:84px;height:9px!important;min-height:0!important}
+    .sf-cbar button{min-height:0}
+    .sf-vol::-webkit-slider-thumb{
+      -webkit-appearance:none;appearance:none;width:17px;height:17px;border-radius:50%;
+      background:radial-gradient(circle at 32% 26%,#ffffff 0%,#dfe6ed 34%,#a3adb8 62%,#6f7a86 88%,#59626d 100%);
+      border:1px solid #454e59;
+      box-shadow:0 2px 4px rgba(0,0,0,.75), inset 0 1px 1px rgba(255,255,255,.95);
+    }
+    .sf-vol::-moz-range-thumb{
+      width:15px;height:15px;border-radius:50%;
+      background:radial-gradient(circle at 32% 26%,#ffffff 0%,#dfe6ed 34%,#a3adb8 62%,#6f7a86 88%,#59626d 100%);
+      border:1px solid #454e59;
+      box-shadow:0 2px 4px rgba(0,0,0,.75), inset 0 1px 1px rgba(255,255,255,.95);
+    }
+    .sf-vol::-moz-range-track{height:9px;background:transparent;border:none}
+    .sf-toast{position:absolute;top:16px;left:50%;transform:translateX(-50%) translateY(-8px);
+              background:rgba(255,92,122,.95);color:#fff;font-size:13px;font-weight:700;
+              padding:8px 16px;border-radius:999px;opacity:0;transition:.2s;pointer-events:none;z-index:5}
+    .sf-toast.show{opacity:1;transform:translateX(-50%)}
+    /* fullscreen: the stage is the fullscreened element, so let the video fill it
+       instead of keeping the inline 16/9 box (68vh..82vh) with letterboxing */
+    .watch-frame:fullscreen,.watch-frame:-webkit-full-screen{border:0;border-radius:0}
+    .watch-frame:fullscreen video,.watch-frame:-webkit-full-screen video{min-height:0;max-height:none;height:100%;width:100%}
     .now-card{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:14px;padding:16px 18px;border-radius:18px;background:linear-gradient(180deg,rgba(10,16,24,.98),rgba(6,11,18,.98));border:1px solid rgba(120,152,190,.14)}
     .now-meta{display:flex;align-items:center;gap:14px;min-width:0}
     .now-logo,.now-logo-fallback{width:52px;height:52px;border-radius:16px;background:var(--sf-bg-0a111b);border:1px solid rgba(120,152,190,.16);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:0 0 52px}
@@ -171,7 +219,16 @@ html[data-theme="light"] .theme-toggle{background:#eef3f7!important;border-color
           </div>
         </div>
         <div class="watch-frame">
-          <video id="stream-video" controls autoplay playsinline{% if channel.logo_url %} poster="{{ channel.logo_url|versioned_asset }}"{% endif %}></video>
+          <video id="stream-video" autoplay playsinline{% if channel.logo_url %} poster="{{ channel.logo_url|versioned_asset }}"{% endif %}></video>
+          <!-- STREAMFORGE_MAIN_PLAYER_CUSTOM_BAR_V1416 -->
+          <div class="sf-cbar" id="sf-cbar">
+            <button id="sf-pp" title="Play/Pause">▶</button>
+            <button id="sf-mute" title="Mute"></button>
+            <input class="sf-vol" id="sf-vol" type="range" min="0" max="1" step="0.01" value="1" title="Volume">
+            <button id="sf-pip" title="Picture-in-Picture">⧉</button>
+            <button id="sf-fs" title="Fullscreen">⛶</button>
+          </div>
+          <div class="sf-toast" id="sf-toast"></div>
         </div>
         {% set current_names = [] %}
         {% for cat in channel.categories or [] %}
@@ -276,6 +333,13 @@ html[data-theme="light"] .theme-toggle{background:#eef3f7!important;border-color
   video.muted = false;
   video.volume = 0.30;
   let autoplayMutedFallback = false;
+  // The custom control bar reads this so the first mute interaction after a
+  // muted-fallback start cannot double-toggle; passing true also clears the flag.
+  window.__sfAutoplayMutedFallback = (clear) => {
+    const active = autoplayMutedFallback;
+    if (clear) autoplayMutedFallback = false;
+    return active;
+  };
   let autoplayRestoreArmed = false;
   function armAutoplayAudioRestore() {
     if (autoplayRestoreArmed) return;
@@ -561,6 +625,9 @@ html[data-theme="light"] .theme-toggle{background:#eef3f7!important;border-color
         try {
           const buffered = video.buffered;
           if (buffered.length) {
+            // STREAMFORGE_MAIN_PLAYER_CUSTOM_BAR_V1416: tell the seek guard this
+            // seek is the player's own window-start join, so it is not snapped back.
+            if (window.__sfBarLock) window.__sfBarLock(buffered.start(0));
             video.currentTime = buffered.start(0);
             return true;
           }
@@ -899,6 +966,188 @@ html[data-theme="light"] .theme-toggle{background:#eef3f7!important;border-color
   }
 
   ensureHlsLibrary();
+})();
+</script>
+<script>
+/* STREAMFORGE_MAIN_PLAYER_CUSTOM_BAR_V1416: custom control bar + silent seek guard + PiP.
+   Ported from the approved demo. This runs AFTER the main player script on purpose:
+   the remembered volume/mute are applied last, so the main script's
+   video.volume = 0.30 default cannot clobber a stored value. */
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const video = $('stream-video');
+  const stage = document.querySelector('.watch-frame');
+  if (!video || !stage) return;
+
+  /* ---------- toast: fullscreen / PiP failures only (seek snapping is silent) ---------- */
+  const toast = (msg) => {
+    const t = $('sf-toast');
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(() => t.classList.remove('show'), 1400);
+  };
+
+  /* ---------- seek lock: any seek (page or browser PiP timeline) snaps back silently ---------- */
+  let lockPos = null;
+  let selfSeekUntil = 0;
+  /* The player's own window-start seek (v14.15) calls this right before seeking. */
+  window.__sfBarLock = (t) => {
+    lockPos = t;
+    selfSeekUntil = performance.now() + 800;
+  };
+  const snapBack = () => {
+    if (lockPos === null) return;
+    if (performance.now() < selfSeekUntil) return;
+    if (Math.abs(video.currentTime - lockPos) > 1.5) video.currentTime = lockPos;
+  };
+  video.addEventListener('seeking', snapBack);
+  video.addEventListener('seeked', snapBack);
+  video.addEventListener('timeupdate', () => {
+    if (lockPos === null) { lockPos = video.currentTime; return; }
+    if (video.currentTime > lockPos) {
+      if (video.currentTime - lockPos <= 4) lockPos = video.currentTime;  // normal playback advance
+      else video.currentTime = lockPos;                                    // seek-like jump -> revert
+    }
+  });
+  /* A new source (channel switch, media recovery) starts a fresh timeline. */
+  video.addEventListener('emptied', () => { lockPos = null; });
+
+  /* ---------- play / pause ---------- */
+  const pp = $('sf-pp');
+  function render() {
+    pp.textContent = video.paused ? '▶' : '⏸';
+  }
+  video.addEventListener('play', render);
+  video.addEventListener('pause', render);
+  video.addEventListener('ended', render);
+  video.addEventListener('loadedmetadata', render);
+  setInterval(render, 500);
+  pp.onclick = (e) => {
+    e.currentTarget.blur();  // never leave focus on the bar: it would swallow Space/M/F
+    if (video.paused) video.play().catch(() => {});
+    else video.pause();
+  };
+
+  /* ---------- volume: 30% default, remembered in localStorage ---------- */
+  const muteBtn = $('sf-mute');
+  const vol = $('sf-vol');
+  const VOL_KEY = 'streamforge.volume', MUT_KEY = 'streamforge.muted';
+  /* chrome speaker icons (volume on / muted) */
+  const SPK_DEFS = '<defs><linearGradient id="sfChrome" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#dfe6ed"/>' +
+    '<stop offset=".78" stop-color="#a3adb8"/><stop offset="1" stop-color="#6f7a86"/>' +
+    '</linearGradient></defs>';
+  const SPK_BODY = '<path d="M4 9v6h3.6L13 19.4V4.6L7.6 9H4z" fill="url(#sfChrome)" stroke="#454e59" stroke-width=".9" stroke-linejoin="round"/>';
+  const SPK_ON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">' + SPK_DEFS + SPK_BODY +
+    '<path d="M16.2 8.6a4.7 4.7 0 0 1 0 6.8" fill="none" stroke="url(#sfChrome)" stroke-width="1.7" stroke-linecap="round"/>' +
+    '<path d="M18.7 6.2a8 8 0 0 1 0 11.6" fill="none" stroke="url(#sfChrome)" stroke-width="1.7" stroke-linecap="round"/></svg>';
+  const SPK_OFF = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">' + SPK_DEFS + SPK_BODY +
+    '<path d="M16.4 9.4l5.2 5.2M21.6 9.4l-5.2 5.2" fill="none" stroke="url(#sfChrome)" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  const setMuteIcon = () => { muteBtn.innerHTML = video.muted ? SPK_OFF : SPK_ON; };
+  /* Saved ONLY from user handlers (mute click / slider input) — never from
+     volumechange: the autoplay-muted fallback must not overwrite the stored mute. */
+  const saveVol = () => {
+    try {
+      localStorage.setItem(VOL_KEY, String(video.volume));
+      localStorage.setItem(MUT_KEY, String(video.muted));
+    } catch (e) {}
+  };
+  /* The main script's muted-autoplay fallback unmutes on the FIRST user gesture, in a
+     capture-phase listener that runs before this click handler. If that first gesture is
+     the mute button (or the M key) the viewer still saw the muted icon, so their intent
+     is "unmute" — toggling video.muted again would re-mute and store the wrong state. */
+  let gestureMuted = false;
+  let gestureFallback = false;
+  const noteGesture = () => {
+    gestureMuted = video.muted;
+    gestureFallback = !!(window.__sfAutoplayMutedFallback && window.__sfAutoplayMutedFallback());
+  };
+  /* registered now, i.e. BEFORE the fallback's own restore listeners exist, so these
+     run first inside the same pointerdown / keydown / touchstart */
+  window.addEventListener('pointerdown', noteGesture, true);
+  window.addEventListener('keydown', noteGesture, true);
+  window.addEventListener('touchstart', noteGesture, true);
+  const toggleMute = () => {
+    const fromFallback = gestureFallback;
+    gestureFallback = false;
+    if (fromFallback && window.__sfAutoplayMutedFallback) window.__sfAutoplayMutedFallback(true);
+    video.muted = fromFallback ? !gestureMuted : !video.muted;
+    saveVol();
+    setMuteIcon();
+  };
+  muteBtn.onclick = (e) => { e.currentTarget.blur(); toggleMute(); };
+  vol.oninput = (e) => { video.volume = +e.target.value; video.muted = +e.target.value === 0; saveVol(); setMuteIcon(); };
+  /* metallic volume fill: chrome gradient up to the current level */
+  function paintVol() {
+    const pct = Math.round((video.muted ? 0 : video.volume) * 100);
+    vol.style.background = 'linear-gradient(90deg,#f2f5f9 0%,#c9d2dc ' + pct + '%,#171b21 ' + pct + '%,#171b21 100%)';
+  }
+  try {
+    const sv = parseFloat(localStorage.getItem(VOL_KEY));
+    if (!isNaN(sv) && sv >= 0 && sv <= 1) video.volume = sv; else video.volume = 0.30;
+    video.muted = localStorage.getItem(MUT_KEY) === 'true';
+    vol.value = video.volume;
+  } catch (e) { video.volume = 0.30; }
+  video.addEventListener('volumechange', () => { paintVol(); setMuteIcon(); });
+  paintVol(); setMuteIcon();
+
+  /* ---------- fullscreen (stage = the video frame) ---------- */
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) { await document.exitFullscreen(); return; }
+      if (stage.requestFullscreen) { await stage.requestFullscreen(); return; }
+      if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();  /* iOS Safari */
+      else toast('⛶ Fullscreen চালু করা গেল না');
+    } catch (err) {
+      toast('⛶ Fullscreen চালু করা গেল না');
+    }
+  }
+  $('sf-fs').onclick = (e) => { e.currentTarget.blur(); toggleFullscreen(); };
+
+  /* ---------- auto-hide: any interaction shows the bar, hides again after 5 s while playing ---------- */
+  let hideT = null;
+  function pokeBar() {
+    stage.classList.add('show');
+    clearTimeout(hideT);
+    if (!video.paused) hideT = setTimeout(() => stage.classList.remove('show'), 5000);
+  }
+  stage.addEventListener('pointermove', pokeBar);
+  stage.addEventListener('pointerdown', pokeBar);
+  video.addEventListener('play', pokeBar);
+  vol.addEventListener('input', pokeBar);
+  video.addEventListener('pause', () => { clearTimeout(hideT); stage.classList.add('show'); });
+  video.addEventListener('ended', () => { clearTimeout(hideT); stage.classList.add('show'); });
+  pokeBar();
+
+  /* ---------- keyboard: space toggles; both arrows swallowed silently — no seek at all ---------- */
+  window.addEventListener('keydown', (e) => {
+    const target = e.target;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;  // leave browser shortcuts (Ctrl/Cmd+F, Alt+← …) alone
+    if (target && target.closest && target.closest('button,a,input,textarea,select,[contenteditable]')) return;
+    if (e.code === 'Space') { e.preventDefault(); if (video.paused) video.play().catch(() => {}); else video.pause(); }
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); return; }
+    if (e.code === 'KeyM') toggleMute();
+    if (e.code === 'KeyF') toggleFullscreen();
+  });
+
+  /* ---------- Picture-in-Picture ---------- */
+  const pip = $('sf-pip');
+  const pipSupported = !!(document.pictureInPictureEnabled && video.requestPictureInPicture);
+  if (!pipSupported) pip.hidden = true;
+  pip.onclick = async (e) => {
+    e.currentTarget.blur();
+    if (!pipSupported) return;
+    try {
+      if (document.pictureInPictureElement) await document.exitPictureInPicture();
+      else await video.requestPictureInPicture();
+    } catch (err) {
+      toast('⧉ PiP চালু করা গেল না');
+    }
+  };
+  document.addEventListener('enterpictureinpicture', () => { pip.classList.add('on'); });
+  document.addEventListener('leavepictureinpicture', () => { pip.classList.remove('on'); });
 })();
 </script>
 {% if webplayer_settings and webplayer_settings.hide_hover_urls %}
