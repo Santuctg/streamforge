@@ -15,8 +15,8 @@ auth=contents("app/auth.py")
 errors=[]
 def need(ok,message):
     if not ok:errors.append(message)
-need(contents("VERSION").strip()=="14.16","Main VERSION 14.16")
-need(contents("node_agent/VERSION").strip()=="14.16","bundled Node VERSION 14.16")
+need(contents("VERSION").strip()=="14.17","Main VERSION 14.17")
+need(contents("node_agent/VERSION").strip()=="14.17","bundled Node VERSION 14.17")
 need("STREAMFORGE_PANEL_CREDENTIAL_VAULT_V1263" in vault,"module marker")
 need("STREAMFORGE_PANEL_CREDENTIAL_VAULT_V1263" in contents("scripts/apply_v1263_vault.py"),"Main integration patch marker")
 need('STREAMFORGE_PANEL_PASSWORD_VAULT_KEY' in vault,"dedicated external Fernet key")
@@ -118,5 +118,5 @@ for event in ("Panel role created", "Panel role updated", "Panel role deleted"):
 need('("settings.view", "/system/branding")' in main, "Settings role landing page")
 need('("backups.view", "/system/backups")' in main, "Backups role landing page")
 need('Legacy vault-management flag' in contents("app/permissions.py"), "accurate legacy vault permission label")
-if errors: raise SystemExit("FAIL v14.16: "+", ".join(errors))
-print("PASS: v14.16 roles plus preserved password policy, Node headers and Main login/vault/IP security")
+if errors: raise SystemExit("FAIL v14.17: "+", ".join(errors))
+print("PASS: v14.17 roles plus preserved password policy, Node headers and Main login/vault/IP security")

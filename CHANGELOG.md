@@ -1,3 +1,9 @@
+## 14.17 - 2026-12-12
+
+- Fixed the Node remote-update failure seen on v14.16 (`Unexpected StreamForge Certbot version: ... certbot 5.7.0`, followed by a rollback): both live installers captured `certbot --version 2>&1` and exact-matched the merged string, so `CryptographyDeprecationWarning` lines emitted by cryptography 51.x on stderr failed the version gate even though Certbot 5.7.0 was correctly installed. The gate now compares stdout only (stderr is kept for the failure diagnostic) and the Certbot venv pins `cryptography>=43,<47` the same way `requirements.txt` does, so 51.x can never enter the venv again.
+- Closed the deployment gap that would have kept this fix from ever reaching a server: no updater before this one shipped `scripts/install_node_agent.sh` or `scripts/install.sh`, yet the SSH Node installer payload is read from the installed `/opt/streamforge` tree — the fix only existed in fresh installs. Both installers now join the updater's FILES/NEW_FILES lists (created if an old partial tree lacks them), with package guards asserting the shipped copies carry the stdout-only gate and the cryptography pin; rollback restores the previous installers byte-for-byte.
+- New contract test `scripts/verify_certbot_version_check_v1417.py` runs both installers' `ensure_streamforge_certbot()` against a Certbot that writes deprecation warnings to stderr and the version line to stdout, and fails if the comparison ever merges stderr again.
+
 ## 14.16 - 2026-12-11
 
 - Main watch player and Node watch player now use a custom control bar instead of the native video controls: ▶/⏸, mute, a metallic volume slider, and right-aligned Picture-in-Picture + fullscreen buttons. No seek track, time label or buffered/loading indicator anywhere — a visible rail reads as a loading bar. The channel-log preview player keeps native controls (recording review still needs backward seek).
