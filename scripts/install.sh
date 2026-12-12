@@ -89,10 +89,16 @@ ensure_streamforge_certbot(){
     rm -rf "$STREAMFORGE_CERTBOT_VENV"
     python3 -m venv "$STREAMFORGE_CERTBOT_VENV"
     "$STREAMFORGE_CERTBOT_VENV/bin/python" -m pip install --no-cache-dir --upgrade pip >/dev/null
-    "$STREAMFORGE_CERTBOT_VENV/bin/python" -m pip install --no-cache-dir "certbot==$STREAMFORGE_CERTBOT_VERSION"
+    "$STREAMFORGE_CERTBOT_VENV/bin/python" -m pip install --no-cache-dir "certbot==$STREAMFORGE_CERTBOT_VERSION" "cryptography>=43,<47"
   fi
   [[ -x "$certbot_bin" ]] || { echo "StreamForge isolated Certbot executable was not installed" >&2; return 1; }
-  version_line="$($certbot_bin --version 2>&1)" || { echo "StreamForge isolated Certbot compatibility check failed: $version_line" >&2; return 1; }
+  # STREAMFORGE_CERTBOT_VERSION_STDOUT_ONLY_V1417: compare stdout only;
+  # import-time warnings on stderr (cryptography 51.x DSA deprecation)
+  # must never fail the version gate.
+  local version_stderr=""
+  version_stderr="$(mktemp)"
+  version_line="$($certbot_bin --version 2>"$version_stderr")" || { echo "StreamForge isolated Certbot compatibility check failed: $(cat "$version_stderr" 2>/dev/null)" >&2; rm -f "$version_stderr"; return 1; }
+  rm -f "$version_stderr"
   [[ "$version_line" == "certbot $STREAMFORGE_CERTBOT_VERSION" ]] || { echo "Unexpected StreamForge Certbot version: $version_line" >&2; return 1; }
   echo "StreamForge isolated Certbot ready: $version_line"
 }
