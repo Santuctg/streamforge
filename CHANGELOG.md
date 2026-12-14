@@ -1,3 +1,11 @@
+## 14.18 - 2026-12-14
+
+- Node panel: playlist users can now be enabled and disabled. The Playlist users page always *displayed* Enabled/Disabled in the Access column but offered no control, and the Edit form shipped with `enabled_html = ""` while its POST never wrote `current.enabled` — so a user switched off at creation could never be switched back on. The Actions column now carries a one-click Enable/Disable button (`stream_users.edit` only) and the Edit form carries the Enabled checkbox again, both persisting the same flag.
+- Disabling cuts live playback immediately: the user's viewer sessions and connection reservations are dropped the same way a credential change drops them, so an already-running stream stops instead of merely refusing the next login.
+- Main-synchronized users stay read-only on a Shared Node (the toggle answers 409, exactly like Edit), and a missing `stream_users.edit` permission answers 403.
+- New contract test `scripts/test_v1418_node_playlist_user_toggle.py` exercises the real routes through the FastAPI app: checkbox binding, list action, session cut, read-only guard and permission gate.
+- Node Agent blob repointed to `c9f27922f14f5e0825ad5c4cd340eeacc39cdd77` across the v14.04-v14.18 updater chain, with the previous blob kept in every allow-list.
+
 ## 14.17 - 2026-12-12
 
 - Fixed the Node remote-update failure seen on v14.16 (`Unexpected StreamForge Certbot version: ... certbot 5.7.0`, followed by a rollback): both live installers captured `certbot --version 2>&1` and exact-matched the merged string, so `CryptographyDeprecationWarning` lines emitted by cryptography 51.x on stderr failed the version gate even though Certbot 5.7.0 was correctly installed. The gate now compares stdout only (stderr is kept for the failure diagnostic) and the Certbot venv pins `cryptography>=43,<47` the same way `requirements.txt` does, so 51.x can never enter the venv again.

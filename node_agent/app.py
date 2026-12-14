@@ -8457,6 +8457,14 @@ def _panel_stream_users_page(request: Request, user: PanelAccessUser, message: s
             actions.append(
                 f'<a class="btn" href="/panel/users/{urllib.parse.quote(item.token, safe="")}/edit">Edit user</a>'
             )
+            # STREAMFORGE_NODE_PLAYLIST_USER_TOGGLE_V1418: the Access column has
+            # always shown Enabled/Disabled, but nothing on this page could
+            # change it. One click flips the flag (and cuts running streams).
+            toggle_label = "Disable" if bool(item.enabled) else "Enable"
+            actions.append(
+                f'<form class="inline" method="post" action="/panel/users/{urllib.parse.quote(item.token, safe="")}/toggle">'
+                f'<button type="submit">{toggle_label}</button></form>'
+            )
         if can_delete:
             actions.append(
                 f'<form class="inline" method="post" action="/panel/users/{urllib.parse.quote(item.token, safe="")}/delete" '
@@ -8768,7 +8776,14 @@ def _panel_stream_user_form(
             f'<label>Max connections<input type="number" name="max_connections" min="0" max="100" value="{max(0, int(target.max_connections or 0))}"><small>0 means unlimited.</small></label>'
             f'<label>Expiry (UTC)<input type="datetime-local" name="expires_at" value="{html.escape(edit_expiry_value, quote=True)}"><small>Leave blank for no expiry.</small></label>'
         )
-        enabled_html = ""
+        # STREAMFORGE_NODE_PLAYLIST_USER_TOGGLE_V1418: the Edit form used to
+        # render `enabled_html = ""`, so the flag set at creation could never
+        # be changed again. Bind the checkbox to the stored state instead.
+        enabled_html = (
+            '<label class="check"><input type="checkbox" name="enabled"'
+            + (' checked' if target.enabled else '')
+            + '> Enabled</label>'
+        )
         submit_label = "Save user and playlist"
     else:
         title = "Add playlist user"
@@ -11994,6 +12009,22 @@ def node_panel_stream_user_edit(token: str, request: Request):
     return HTMLResponse(_panel_stream_user_form(user, target=target))
 
 
+def _cut_node_user_sessions(token: str) -> None:
+    """Drop live playback state for one Node-local user.
+
+    STREAMFORGE_NODE_PLAYLIST_USER_TOGGLE_V1418: disabling a playlist user has
+    to stop the streams that are already running, not just refuse the next
+    login, so the reservation and session records are cleared the same way a
+    credential change clears them.
+    """
+    with manager.lock:
+        for key in [key for key in manager.viewer_sessions if key[0] == token]:
+            manager.viewer_sessions.pop(key, None)
+        for key in [key for key in manager.connection_reservations if key[0] == token]:
+            manager.connection_reservations.pop(key, None)
+        manager._save_shared_viewers()
+
+
 @app.post("/panel/users/{token}/edit", response_class=HTMLResponse)
 async def node_panel_stream_user_edit_save(token: str, request: Request):
     actor = require_node_panel_user(request, "stream_users.edit")
@@ -12059,6 +12090,10 @@ async def node_panel_stream_user_edit_save(token: str, request: Request):
                 0, min(100, int(current.max_connections if raw_max_connections in (None, "") else raw_max_connections))
             )
             current.expires_at = submitted_expires_at
+            # STREAMFORGE_NODE_PLAYLIST_USER_TOGGLE_V1418: the Edit form now
+            # carries the Enabled checkbox, so saving must persist it (and a
+            # user switched off here must lose their running streams at once).
+            current.enabled = form.get("enabled") is not None
             current.xtream_output_url = updated_xtream_url
             current.playlist_name = str(playlist_selection["playlist_name"])
             current.playlist_logo_url = str(playlist_selection["playlist_logo_url"])
@@ -12067,12 +12102,8 @@ async def node_panel_stream_user_edit_save(token: str, request: Request):
             current.channels = list(playlist_selection["channels"])
             current.playlist_order = list(playlist_selection["playlist_order"])
             current.playlist_category_order = list(playlist_selection["playlist_category_order"])
-            if credentials_changed:
-                for key in [key for key in manager.viewer_sessions if key[0] == token]:
-                    manager.viewer_sessions.pop(key, None)
-                for key in [key for key in manager.connection_reservations if key[0] == token]:
-                    manager.connection_reservations.pop(key, None)
-                manager._save_shared_viewers()
+            if credentials_changed or not current.enabled:
+                _cut_node_user_sessions(token)
             manager.save_users()
     except (RuntimeError, ValueError, TypeError) as exc:
         draft = target.model_copy(update={
@@ -12118,6 +12149,41 @@ def node_panel_stream_user_delete(token: str, request: Request):
     )
     return RedirectResponse(
         "/panel/users?message=" + urllib.parse.quote_plus("Playlist user deleted"),
+        status_code=303,
+    )
+
+
+# STREAMFORGE_NODE_PLAYLIST_USER_TOGGLE_V1418: one-click Enable/Disable for a
+# Node-local playlist user. The list page has always displayed the state in
+# the Access column but never offered a way to change it, and the Edit form
+# shipped without the Enabled checkbox, so a user disabled at creation could
+# never be switched back on.
+@app.post("/panel/users/{token}/toggle")
+def node_panel_stream_user_toggle(token: str, request: Request):
+    actor = require_node_panel_user(request, "stream_users.edit")
+    with manager.lock:
+        target = manager.users.get(token)
+        if not target:
+            raise HTTPException(404, "Playlist user not found")
+        if str(target.source or "").strip().lower() != "node_local":
+            raise HTTPException(409, "Main-synchronized users are read-only")
+        new_state = not bool(target.enabled)
+        current = manager.users.get(token)
+        current.enabled = new_state
+        if not new_state:
+            _cut_node_user_sessions(token)
+        display_name = str(current.name or current.username or "Playlist user")
+        current_username = str(current.username or "")
+        manager.save_users()
+    manager.log(
+        "Node-local playlist user enabled" if new_state else "Node-local playlist user disabled",
+        scope="user",
+        details=f"{display_name} ({current_username}) by {actor.username}" if current_username else f"{display_name} by {actor.username}",
+    )
+    return RedirectResponse(
+        "/panel/users?message=" + urllib.parse.quote_plus(
+            "Playlist user enabled" if new_state else "Playlist user disabled"
+        ),
         status_code=303,
     )
 
