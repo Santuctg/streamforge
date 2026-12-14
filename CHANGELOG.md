@@ -1,3 +1,10 @@
+## 14.26 - 2026-12-15
+
+- Node panel **Channels** page: clicking a channel's **H** (preview) button opened the preview in a new tab as intended, but the visit poisoned the panel's saved-route cookie (`streamforge_node_panel_route` became `/panel/channels/<key>/play`), so the next reload or Back navigation landed on the bare player page instead of returning to the Channels list. Live check on `internet.c3box.tv` confirmed: a single H click rewrote the cookie from the Channels route to the play route.
+- Fix (marker `STREAMFORGE_NODE_CHANNEL_PLAY_NOT_PANEL_NAV` in `node_agent/app.py`): the panel navigation script's link patcher now skips `/panel/channels/.../play` links entirely — they stay plain external links that open in a new tab, never enter the panel route history and never touch the saved-route cookie. Ordinary panel links (including Back/forward restoration) are unchanged.
+- New contract test `scripts/test_node_h_play_not_panel_nav.py` asserts the play-route guard and marker in the shipped navigation script and that ordinary panel links are still rewritten (RED → GREEN).
+- Node Agent blob changes to `091cde4454e1f735b41e9466ec891c32b82ceb0f`; every previous blob remains accepted across the updater chain. The v14.25 supervisor Speed/FPS data fix, the v14.24 full-width visible metrics table, the v14.23 Dashboard CONTROLS 196px column, the v14.22 Dashboard H-button min-width, the v14.19 local channel limit persistence, the v14.18 playlist-user toggle and the v14.17 Certbot stdout-only installer gate are carried unchanged.
+
 ## 14.25 - 2026-12-15
 
 - Node panel **Channels** page: **Speed** stayed blank (`-`) for supervisor-owned (and adopted) channels even after the v14.24 visibility fix, because FFmpeg runtime metadata (`speed`/`fps`/`bitrate`) was only ever polled for node-local (panel-spawned) processes. Live check on `internet.c3box.tv` confirmed: supervisor channels showed Speed `-` and FPS `-` while node-local channels showed real values.
