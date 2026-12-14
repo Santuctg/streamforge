@@ -102,6 +102,17 @@ def main() -> None:
         "dashboard-channel-actions min-width:168px contract changed"
     )
 
+    # 5. v14.23: the CONTROLS column must be wide enough for the widest button
+    # row: 4 buttons x 38px + 3 gaps x 8px = 176px of content, plus 10px side
+    # padding = 196px. At 140px the row overflowed the cell by 16px and the
+    # last (i) button hung 22px past the table edge.
+    assert ".dashboard-control-table col.dash-col-controls{width:196px}" in css, (
+        "dash-col-controls must be 196px to fit 4x38px buttons + 3x8px gaps + 20px padding"
+    )
+    assert "STREAMFORGE_DASHBOARD_CONTROLS_CELL_FIT_V1423" in css, (
+        "style.css lacks the v14.23 controls-cell fit marker"
+    )
+
     print("PASS: v14.22 dashboard channel actions width contract")
 
 
