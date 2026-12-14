@@ -76,22 +76,24 @@ python3 -m venv .venv
 python3 -m pip install -r requirements.txt httpx   # httpx is needed by TestClient tests
 export PYTHONPATH=.
 
-# current release (14.27)
+# current release (14.28)
 python3 scripts/test_role_manager.py
 python3 scripts/test_role_manager_patch.py
 python3 scripts/test_documentation.py
-python3 scripts/test_v1427_updater.py
+python3 scripts/test_v1428_updater.py
 python3 scripts/test_v1321_access_tooltip.py
 python3 scripts/test_node_permission_audit.py
 python3 scripts/test_password_policy_options.py
 python3 scripts/test_route_handler_tails.py
-python3 scripts/verify_v1427_patch_roundtrip.py
+python3 scripts/verify_v1428_patch_roundtrip.py
 python3 scripts/verify_template_syntax.py
 python3 scripts/verify_certbot_version_check_v1417.py
 python3 scripts/test_v1418_node_playlist_user_toggle.py
 python3 scripts/test_v1424_node_channel_metrics_visible.py
 python3 scripts/test_v1425_node_supervisor_speed_fps.py
 python3 scripts/test_node_h_play_not_panel_nav.py
+python3 scripts/test_v1428_node_audio_probe_nonblocking.py
+python3 scripts/test_v1427_node_hls_audio_aac.py
 python3 scripts/test_v1423_dashboard_controls_width.py
 python3 scripts/test_v1422_dashboard_actions_width.py
 python3 scripts/test_v1422_restore_roundtrip.py

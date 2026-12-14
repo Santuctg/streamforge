@@ -457,11 +457,15 @@ systemctl daemon-reload
 systemctl enable --now streamforge-geoip-update.timer >/dev/null 2>&1 || true
 systemctl enable streamforge-node >/dev/null
 systemctl restart streamforge-node
-for attempt in $(seq 1 40); do
+# STREAMFORGE_NODE_READINESS_WINDOW_V1428: ~90s readiness window (was 40
+# attempts) so a slow first start on a loaded node is not rolled back as a
+# failed update; bounds are still finite and the deployed-version check
+# below still gates success. Sleep stays 1s between attempts.
+for attempt in $(seq 1 90); do
   if curl -fsS --max-time 2 -H "X-Node-Token: $TOKEN" "http://127.0.0.1:$CONTROL_BACKEND_PORT/api/v1/health" >/tmp/streamforge-node-health.json 2>/dev/null; then
     break
   fi
-  if [[ "$attempt" -eq 40 ]]; then
+  if [[ "$attempt" -eq 90 ]]; then
     journalctl -u streamforge-node -n 120 --no-pager >&2 || true
     exit 1
   fi
@@ -490,11 +494,11 @@ if [[ "$COLOCATED_MAIN" -eq 0 ]]; then
   # STREAMFORGE_NODE_PUBLIC_HEALTH_READY_V80: app.py explicitly permits this
   # authenticated loopback health request in public mode. v7.9 rejected it as
   # a control route with HTTP 404 even though the 8821 workers were healthy.
-  for attempt in $(seq 1 40); do
+  for attempt in $(seq 1 90); do
     if curl -fsS --max-time 2 -H "X-Node-Token: $TOKEN" "http://127.0.0.1:8821/api/v1/health" >/tmp/streamforge-node-public-health.json 2>/dev/null; then
       break
     fi
-    if [[ "$attempt" -eq 40 ]]; then
+    if [[ "$attempt" -eq 90 ]]; then
       journalctl -u streamforge-node-public -n 120 --no-pager >&2 || true
       echo "Node Public service did not become ready on 127.0.0.1:8821" >&2
       false

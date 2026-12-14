@@ -1282,6 +1282,9 @@ class AgentManager:
         # probe cache keyed by "channel_key:input_url"; value is
         # (checked_at_monotonic, codec_name or "").
         self.source_audio_codec_cache: dict[str, tuple[float, str]] = {}
+        # STREAMFORGE_NODE_AUDIO_PROBE_BACKGROUND_V1428: cache keys with a
+        # background probe already in flight (one per key).
+        self._source_audio_probe_inflight: set[str] = set()
         # Network rates are shared by the heartbeat, quick-status API and the
         # Node dashboard. Keep one cached sampler so a second caller cannot
         # reset the byte baseline and incorrectly turn active traffic into 0.
@@ -5150,9 +5153,21 @@ class AgentManager:
         # relay non-AAC audio (Chrome MSE cannot decode it); probe + transcode.
         source_audio_codec = ""
         if cfg.audio_codec == "copy" and cfg.output_type == "hls":
-            source_audio_codec = self.cached_source_audio_codec(
-                f"{cfg.key}:{source_target}", resolved_target, youtube_live=youtube_source,
-            )
+            # STREAMFORGE_NODE_AUDIO_PROBE_BACKGROUND_V1428: peek only while
+            # building. Starts hold manager.lock, so a blocking probe here
+            # starved the health handler during the v14.27 boot autostart
+            # storm and the node update rolled back. A cache miss warms on
+            # a daemon thread; this start uses the v14.27 safe default
+            # (transcode to AAC) and later starts reuse the warmed codec.
+            if source_target:
+                audio_cache_key = f"{cfg.key}:{source_target}"
+                peeked_audio_codec = self.peek_source_audio_codec(audio_cache_key)
+                if peeked_audio_codec is None:
+                    self._warm_source_audio_codec_async(
+                        audio_cache_key, resolved_target, youtube_live=youtube_source
+                    )
+                else:
+                    source_audio_codec = peeked_audio_codec
             if source_audio_codec != "aac":
                 self.log(
                     "HLS browser audio transcode to AAC enabled",
@@ -5339,11 +5354,41 @@ class AgentManager:
         hit = self.source_audio_codec_cache.get(cache_key)
         if hit is not None:
             checked_at, codec = hit
-            if now - checked_at < (3600 if codec else 300):
+            if now - checked_at < (3600 if codec else 1800):
                 return codec
         codec = self.probe_source_audio_codec(target, youtube_live=youtube_live)
         self.source_audio_codec_cache[cache_key] = (now, codec)
         return codec
+
+    def peek_source_audio_codec(self, cache_key: str) -> str | None:
+        # STREAMFORGE_NODE_AUDIO_PROBE_BACKGROUND_V1428: non-blocking cache
+        # read for build_command. None means missing/stale: the caller warms
+        # the cache on a background thread instead of probing inline.
+        hit = self.source_audio_codec_cache.get(cache_key)
+        if hit is None:
+            return None
+        checked_at, codec = hit
+        ttl = 3600 if codec else 1800
+        return codec if time.monotonic() - checked_at < ttl else None
+
+    def _warm_source_audio_codec_async(
+        self, cache_key: str, target: str, youtube_live: bool = False
+    ) -> None:
+        # STREAMFORGE_NODE_AUDIO_PROBE_BACKGROUND_V1428: run the blocking
+        # ffprobe off the start path (never under manager.lock, never on an
+        # event loop) so boot-time channel starts cannot starve the health
+        # handler or panel requests. One in-flight probe per cache key.
+        if cache_key in self._source_audio_probe_inflight:
+            return
+        self._source_audio_probe_inflight.add(cache_key)
+
+        def _run() -> None:
+            try:
+                self.cached_source_audio_codec(cache_key, target, youtube_live=youtube_live)
+            finally:
+                self._source_audio_probe_inflight.discard(cache_key)
+
+        threading.Thread(target=_run, daemon=True, name="sf-audio-probe").start()
 
     def probe_runtime_metadata(
         self,
