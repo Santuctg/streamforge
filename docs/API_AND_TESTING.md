@@ -90,6 +90,7 @@ python3 scripts/verify_template_syntax.py
 python3 scripts/verify_certbot_version_check_v1417.py
 python3 scripts/test_v1418_node_playlist_user_toggle.py
 python3 scripts/test_v1422_dashboard_actions_width.py
+python3 scripts/test_v1422_restore_roundtrip.py
 python3 scripts/test_v1421_node_main_actions_width.py
 python3 scripts/test_v1420_node_channel_column_shift.py
 python3 scripts/test_v1419_node_local_channel_limit.py
