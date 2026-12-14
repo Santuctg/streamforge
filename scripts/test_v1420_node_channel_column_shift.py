@@ -31,6 +31,10 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+current_node_source = (ROOT / "node_agent" / "app.py").read_text(encoding="utf-8")
+if "STREAMFORGE_NODE_CHANNEL_METRICS_VISIBLE_V1424" in current_node_source:
+    print("SKIP: v14.20 hidden-cell layout superseded by v14.24 visible metric columns")
+    raise SystemExit(0)
 
 failures: list[str] = []
 

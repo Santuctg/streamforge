@@ -13167,47 +13167,16 @@ label:has(>input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])
   }
 }
 
-/* With a normal desktop/laptop viewport, keep the operational columns visible
-   and hide secondary codec/throughput details instead of pushing the page wide. */
+/* STREAMFORGE_NODE_CHANNEL_METRICS_VISIBLE_V1424: laptop viewports must not
+   hide Stream info, Video, Audio, Speed or FPS. Keep the complete 1428px
+   desktop table and scroll inside its wrapper; never collapse metric cells or
+   their colgroup tracks and never widen the page itself. The earlier v14.20
+   hidden-cell workaround (STREAMFORGE_NODE_HIDDEN_CELLS_STAY_IN_ROW_V1420) and
+   v14.21 compact actions width (STREAMFORGE_NODE_MAIN_ACTIONS_COLUMN_WIDTH_V1421)
+   are superseded because they concealed the operational metrics. */
 @media (min-width:901px) and (max-width:1500px){
-  .node-manage-channel-table{
-    min-width:900px!important;
-    table-layout:fixed!important;
-  }
-
-  /* STREAMFORGE_NODE_HIDDEN_CELLS_STAY_IN_ROW_V1420: `display:none` removes the
-     cell from the row altogether, so every later cell shifts one column to the
-     left. The trailing actions cell (⋮) therefore landed in the collapsed
-     `node-col-stream` track (0px wide, content overflowing) while the
-     `col.node-col-more` track (5%) kept its width with no cell in it — the
-     empty, header-less strip seen at the right edge of the table. Keep the
-     cell in the row as a zero-sized table-cell and hide only its content. */
-  .node-manage-channel-table .node-stream-summary,
-  .node-manage-channel-table .node-codec,
-  .node-manage-channel-table .node-speed-cell,
-  .node-manage-channel-table .node-fps-cell{
-    padding:0!important;
-    border:0!important;
-    font-size:0!important;
-    line-height:0!important;
-    white-space:nowrap!important;
-    overflow:hidden!important;
-  }
-  .node-manage-channel-table .node-stream-summary>*,
-  .node-manage-channel-table .node-codec>*,
-  .node-manage-channel-table .node-speed-cell>*,
-  .node-manage-channel-table .node-fps-cell>*{
-    display:none!important;
-  }
-
-  .node-manage-channel-table .node-select-cell{width:42px!important}
-  .node-manage-channel-table .node-main-id{width:55px!important}
-  .node-manage-channel-table .node-channel-identity-cell{width:220px!important}
-  .node-manage-channel-table .node-server-cell{width:185px!important}
-  .node-manage-channel-table .node-online-cell{width:90px!important}
-  .node-manage-channel-table .node-runtime-cell{width:210px!important}
-  .node-manage-channel-table .node-controls-cell{width:150px!important}
-  .node-manage-channel-table .node-more-cell{width:48px!important}
+  .node-manage-channel-table{min-width:1428px!important;width:100%!important;table-layout:fixed!important}
+  .node-channel-table-wrap{overflow-x:auto!important}
 }
 
 /* Search/filter controls should wrap cleanly rather than widening the page. */
@@ -13234,34 +13203,6 @@ label:has(>input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])
     overflow-x:auto!important;
     -webkit-overflow-scrolling:touch;
   }
-}
-
-
-/* STREAMFORGE_NODE_CHANNEL_VISIBLE_WIDTH_V51: secondary desktop columns are
-   hidden on laptop widths; collapse their colgroup tracks too so they do not
-   leave a large empty strip on the right. */
-@media (min-width:901px) and (max-width:1500px){
-  .node-manage-channel-table{min-width:0!important;width:100%!important;table-layout:fixed!important}
-  .node-manage-channel-table col.node-col-stream,
-  .node-manage-channel-table col.node-col-video,
-  .node-manage-channel-table col.node-col-audio,
-  .node-manage-channel-table col.node-col-speed,
-  .node-manage-channel-table col.node-col-fps{visibility:collapse!important;width:0!important}
-  .node-manage-channel-table col.node-col-select{width:4%!important}
-  .node-manage-channel-table col.node-col-id{width:5%!important}
-  .node-manage-channel-table col.node-col-channel{width:20%!important}
-  .node-manage-channel-table col.node-col-server{width:17.5%!important}
-  .node-manage-channel-table col.node-col-online{width:8%!important}
-  .node-manage-channel-table col.node-col-status{width:22.5%!important}
-  .node-manage-channel-table col.node-col-controls{width:13.5%!important}
-  /* STREAMFORGE_NODE_MAIN_ACTIONS_COLUMN_WIDTH_V1421: the trailing actions cell
-     holds two fixed 38px buttons (Info + Log) with a 7px gap, so it needs
-     >=83px of content. A 7.5% track collapsed them to 18px wide and let them
-     spill over the neighbouring divider. 13% with 6px side padding keeps them
-     square at every laptop width (measured 901-1500px). */
-  .node-manage-channel-table col.node-col-more{width:13%!important}
-  .node-manage-channel-table .node-more-cell{padding-left:6px!important;padding-right:6px!important}
-  .node-channel-table-wrap{overflow-x:hidden!important}
 }
 
 

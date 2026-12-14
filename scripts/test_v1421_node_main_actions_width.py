@@ -7,6 +7,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 source = (ROOT / "node_agent" / "app.py").read_text(encoding="utf-8")
+if "STREAMFORGE_NODE_CHANNEL_METRICS_VISIBLE_V1424" in source:
+    print("SKIP: v14.21 compact-actions layout superseded by v14.24 full-width visible metrics")
+    raise SystemExit(0)
 
 failures: list[str] = []
 
