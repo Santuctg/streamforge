@@ -12843,7 +12843,7 @@ label:has(>input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])
 /* v2.1.38 reserve the same helper row so adjacent fields never shift */
 .form-grid>label:not(.check),.panel-form>.grid>label:not(.check),.grid.panel-form>label:not(.check){display:grid;grid-template-rows:auto auto minmax(16px,auto);align-content:start}
 /* Direct read-only Main channel actions replace the ellipsis menu. */
-.node-direct-more-actions{display:flex;align-items:center;justify-content:center;gap:7px}.node-direct-more-actions .compact-control{display:grid!important;place-items:center!important;padding:0!important;border:0!important;cursor:pointer}.node-direct-more-actions svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.node-info-control{color:#dff4ff!important;background:linear-gradient(180deg,#3976a8,#285777)!important}.node-log-control{color:#e9e2ff!important;background:linear-gradient(180deg,#65539a,#493c75)!important}
+.node-direct-more-actions{display:flex;align-items:center;justify-content:center;gap:7px}.node-direct-more-actions .compact-control{display:grid!important;place-items:center!important;padding:0!important;border:0!important;cursor:pointer;flex:0 0 38px!important;min-width:38px!important;height:38px!important;min-height:38px!important;overflow:hidden!important}.node-direct-more-actions svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.node-info-control{color:#dff4ff!important;background:linear-gradient(180deg,#3976a8,#285777)!important}.node-log-control{color:#e9e2ff!important;background:linear-gradient(180deg,#65539a,#493c75)!important}
 
 /* v2.1.72 GLOBAL Node sidebar navigation */
 @media (min-width:901px){
@@ -13249,12 +13249,18 @@ label:has(>input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])
   .node-manage-channel-table col.node-col-fps{visibility:collapse!important;width:0!important}
   .node-manage-channel-table col.node-col-select{width:4%!important}
   .node-manage-channel-table col.node-col-id{width:5%!important}
-  .node-manage-channel-table col.node-col-channel{width:23%!important}
-  .node-manage-channel-table col.node-col-server{width:20%!important}
-  .node-manage-channel-table col.node-col-online{width:9%!important}
-  .node-manage-channel-table col.node-col-status{width:20%!important}
-  .node-manage-channel-table col.node-col-controls{width:14%!important}
-  .node-manage-channel-table col.node-col-more{width:5%!important}
+  .node-manage-channel-table col.node-col-channel{width:20%!important}
+  .node-manage-channel-table col.node-col-server{width:17.5%!important}
+  .node-manage-channel-table col.node-col-online{width:8%!important}
+  .node-manage-channel-table col.node-col-status{width:22.5%!important}
+  .node-manage-channel-table col.node-col-controls{width:13.5%!important}
+  /* STREAMFORGE_NODE_MAIN_ACTIONS_COLUMN_WIDTH_V1421: the trailing actions cell
+     holds two fixed 38px buttons (Info + Log) with a 7px gap, so it needs
+     >=83px of content. A 7.5% track collapsed them to 18px wide and let them
+     spill over the neighbouring divider. 13% with 6px side padding keeps them
+     square at every laptop width (measured 901-1500px). */
+  .node-manage-channel-table col.node-col-more{width:13%!important}
+  .node-manage-channel-table .node-more-cell{padding-left:6px!important;padding-right:6px!important}
   .node-channel-table-wrap{overflow-x:hidden!important}
 }
 
