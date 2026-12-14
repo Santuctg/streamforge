@@ -1217,6 +1217,36 @@ class GPUMetricsSampler:
 
 _node_gpu_metrics = GPUMetricsSampler()
 
+def node_audio_encoder_args(
+    audio_codec: str, output_type: str, source_audio_codec: str, audio_bitrate: str,
+) -> list[str]:
+    # STREAMFORGE_NODE_HLS_AUDIO_AAC_TRANSCODE_V1427:
+    # Chrome MSE cannot decode MP3/MP2/AC3/EAC3/Opus audio carried in HLS
+    # (MediaSource.isTypeSupported('audio/mp4; codecs="mp4a.6B"') is false),
+    # which froze copy-mode HLS relays in Chrome while Firefox played them.
+    # In copy mode with HLS output, transcode to AAC unless the source is
+    # already AAC; an unknown probe result transcodes too (safe default).
+    # Explicit codec choices and non-HLS outputs keep previous behaviour.
+    mode = str(audio_codec or "copy").strip().lower()
+    if mode == "copy":
+        if str(output_type or "").strip().lower() == "hls" and str(source_audio_codec or "").strip().lower() != "aac":
+            return [
+                "-c:a", "aac", "-ac", "2", "-ar", "48000", "-threads:a", "1",
+                "-b:a", str(audio_bitrate or "128k"),
+            ]
+        return ["-c:a", "copy"]
+    audio_map = {
+        "auto": "aac", "aac": "aac", "ac3": "ac3", "eac3": "eac3", "mp2": "mp2",
+        "libmp3lame": "libmp3lame", "libopus": "libopus", "flac": "flac",
+        "libvorbis": "libvorbis", "pcm_s16le": "pcm_s16le",
+    }
+    acodec = audio_map.get(mode, "aac")
+    args = ["-c:a", acodec, "-ac", "2", "-ar", "48000", "-threads:a", "1"]
+    if acodec not in {"flac", "pcm_s16le"}:
+        args += ["-b:a", str(audio_bitrate or "128k")]
+    return args
+
+
 class AgentManager:
     def __init__(self) -> None:
         self.lock = threading.RLock()
@@ -1248,6 +1278,10 @@ class AgentManager:
         self._automatic_starts_per_second = max(1, min(32, int(os.getenv("STREAMFORGE_NODE_AUTO_STARTS_PER_SECOND", "8"))))
         self.encoder_cache: dict[str, str] = {}
         self.encoder_probe_cache: dict[tuple[str, str], bool] = {}
+        # STREAMFORGE_NODE_HLS_AUDIO_AAC_TRANSCODE_V1427: source audio codec
+        # probe cache keyed by "channel_key:input_url"; value is
+        # (checked_at_monotonic, codec_name or "").
+        self.source_audio_codec_cache: dict[str, tuple[float, str]] = {}
         # Network rates are shared by the heartbeat, quick-status API and the
         # Node dashboard. Keep one cached sampler so a second caller cannot
         # reset the byte baseline and incorrectly turn active traffic into 0.
@@ -5112,18 +5146,20 @@ class AgentManager:
                 seg = 1 if youtube_source else max(1, cfg.hls_segment_time)
                 cmd += ["-g", str(max(24, fps * seg)), "-force_key_frames", f"expr:gte(t,n_forced*{seg})"]
 
-        audio_map = {
-            "auto": "aac", "aac": "aac", "ac3": "ac3", "eac3": "eac3", "mp2": "mp2",
-            "libmp3lame": "libmp3lame", "libopus": "libopus", "flac": "flac",
-            "libvorbis": "libvorbis", "pcm_s16le": "pcm_s16le",
-        }
-        if cfg.audio_codec == "copy":
-            cmd += ["-c:a", "copy"]
-        else:
-            acodec = audio_map.get(cfg.audio_codec, "aac")
-            cmd += ["-c:a", acodec, "-ac", "2", "-ar", "48000", "-threads:a", "1"]
-            if acodec not in {"flac", "pcm_s16le"}:
-                cmd += ["-b:a", cfg.audio_bitrate]
+        # STREAMFORGE_NODE_HLS_AUDIO_AAC_TRANSCODE_V1427: copy-mode HLS must not
+        # relay non-AAC audio (Chrome MSE cannot decode it); probe + transcode.
+        source_audio_codec = ""
+        if cfg.audio_codec == "copy" and cfg.output_type == "hls":
+            source_audio_codec = self.cached_source_audio_codec(
+                f"{cfg.key}:{source_target}", resolved_target, youtube_live=youtube_source,
+            )
+            if source_audio_codec != "aac":
+                self.log(
+                    "HLS browser audio transcode to AAC enabled",
+                    scope="channel", key=cfg.key,
+                    details=f"source audio codec {source_audio_codec or 'unknown'} cannot play in Chrome MSE HLS; transcoding to AAC",
+                )
+        cmd += node_audio_encoder_args(cfg.audio_codec, cfg.output_type, source_audio_codec, cfg.audio_bitrate)
         cmd += ["-max_muxing_queue_size", "2048", "-progress", "pipe:1", "-stats_period", str(PROGRESS_INTERVAL), "-nostats"]
 
         # STREAMFORGE_NODE_YOUTUBE_KEYFRAME_SAFE_COPY_HLS_V1020:
@@ -5273,6 +5309,41 @@ class AgentManager:
             return result.returncode == 0 and bool(result.stdout.strip())
         except Exception:
             return False
+
+    def probe_source_audio_codec(self, target: str, youtube_live: bool = False) -> str:
+        # STREAMFORGE_NODE_HLS_AUDIO_AAC_TRANSCODE_V1427: report the first
+        # audio stream codec name (mp3/aac/ac3/...) or "" when unknown.
+        ffprobe = shutil.which("ffprobe") or "/usr/bin/ffprobe"
+        try:
+            args, probe_target = self.input_args(target, youtube_live=youtube_live)
+        except Exception:
+            return ""
+        cmd = [
+            ffprobe, "-v", "error", "-analyzeduration", "2000000", "-probesize", "4000000",
+        ] + args + [
+            "-i", probe_target, "-select_streams", "a:0",
+            "-show_entries", "stream=codec_name", "-of", "csv=p=0",
+        ]
+        try:
+            result = subprocess.run(
+                cmd, capture_output=True, text=True,
+                timeout=15 if youtube_live else 8, check=False,
+            )
+        except Exception:
+            return ""
+        lines = [line.strip().lower() for line in (result.stdout or "").splitlines() if line.strip()]
+        return lines[0] if lines else ""
+
+    def cached_source_audio_codec(self, cache_key: str, target: str, youtube_live: bool = False) -> str:
+        now = time.monotonic()
+        hit = self.source_audio_codec_cache.get(cache_key)
+        if hit is not None:
+            checked_at, codec = hit
+            if now - checked_at < (3600 if codec else 300):
+                return codec
+        codec = self.probe_source_audio_codec(target, youtube_live=youtube_live)
+        self.source_audio_codec_cache[cache_key] = (now, codec)
+        return codec
 
     def probe_runtime_metadata(
         self,

@@ -1,3 +1,7 @@
+## 14.27 - 2026-12-15
+
+- Node HLS relays now transcode non-AAC audio (MP3/AC3/E-AC3) to 128k AAC instead of copying it, so Chrome HLS playback has sound on channels whose source audio Chrome MSE cannot decode; AAC sources keep the zero-cost copy path (`STREAMFORGE_NODE_HLS_AUDIO_AAC_TRANSCODE_V1427`).
+
 ## 14.26 - 2026-12-15
 
 - Node panel **Channels** page: clicking a channel's **H** (preview) button opened the preview in a new tab as intended, but the visit poisoned the panel's saved-route cookie (`streamforge_node_panel_route` became `/panel/channels/<key>/play`), so the next reload or Back navigation landed on the bare player page instead of returning to the Channels list. Live check on `internet.c3box.tv` confirmed: a single H click rewrote the cookie from the Channels route to the play route.

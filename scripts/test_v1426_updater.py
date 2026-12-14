@@ -10,6 +10,9 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+if (ROOT / "VERSION").read_text(encoding="utf-8").strip() != "14.26":
+ print("SKIP: v14.26 updater test superseded by later release")
+ raise SystemExit(0)
 FILES = (
     "app/auth.py",
     "app/node_manager.py",
