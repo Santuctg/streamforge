@@ -400,6 +400,9 @@ node_redis = (
 BITRATE_RE = re.compile(r"([0-9.]+)kbits/s")
 VIDEO_DIMENSION_RE = re.compile(r"(?<!\d)([1-9]\d{1,4})x([1-9]\d{1,4})(?!\d)")
 VIDEO_FPS_RE = re.compile(r"([0-9]+(?:\.[0-9]+)?)\s*fps", re.IGNORECASE)
+# STREAMFORGE_NODE_SUPERVISOR_SPEED_FPS_V1425: some sources log only a tbr
+# rate on the Video line; used as an FPS fallback in the stderr reader.
+VIDEO_TBR_RE = re.compile(r"([0-9]+(?:\.[0-9]+)?)\s*tbr", re.IGNORECASE)
 
 
 # STREAMFORGE_NODE_WEBPLAYER_QUICK_OR_MANUAL_LOGIN_V3041:
@@ -1825,6 +1828,17 @@ class AgentManager:
                 target=self.watch_adopted_progress, args=(key, process),
                 name=f"streamforge-adopted-progress-{key}", daemon=True,
             ).start()
+            if runtime.live_fps <= 0:
+                inputs = self.config_inputs(runtime.config)
+                active_index = max(0, min(int(runtime.active_input_index or 0), len(inputs) - 1)) if inputs else 0
+                active_target = resolve_stream_source(inputs[active_index] if inputs else runtime.config.input_url)
+                program_ids = self.config_program_ids(runtime.config)
+                active_program_id = program_ids[active_index] if active_index < len(program_ids) else None
+                threading.Thread(
+                    target=self.probe_runtime_metadata,
+                    args=(key, process, active_target, active_program_id),
+                    daemon=True,
+                ).start()
             threading.Thread(
                 target=self.wait_process, args=(key, process),
                 name=f"streamforge-adopted-wait-{key}", daemon=True,
@@ -2031,6 +2045,8 @@ class AgentManager:
         """Refresh health/bitrate for an FFmpeg whose original parent reloaded."""
         previous_counter = self.process_write_counter(process.pid)
         previous_time = time.monotonic()
+        media_clock: dict[str, Any] = {"last_index": None, "media_seconds": 0.0}
+        speed_samples: deque[tuple[float, float]] = deque()
         while process.poll() is None:
             time.sleep(1.0)
             now = time.monotonic()
@@ -2049,6 +2065,15 @@ class AgentManager:
                 output_type = str(rt.config.output_type or "hls").strip().lower()
             ready, fresh_hls = self._hls_output_state(key, segment_time)
             active = bool((counter is not None and bitrate is not None and bitrate > 0) or (output_type == "hls" and ready and fresh_hls))
+            speed_x: float | None = None
+            if output_type == "hls" and ready:
+                segments = self._parse_hls_playlist_segments(HLS_ROOT / key / "index.m3u8")
+                if segments:
+                    self._hls_media_clock_advance(media_clock, segments)
+                    speed_samples.append((now, float(media_clock.get("media_seconds") or 0.0)))
+                    while speed_samples and now - speed_samples[0][0] > 15.0:
+                        speed_samples.popleft()
+                    speed_x = self._hls_production_speed(list(speed_samples))
             if active:
                 with self.lock:
                     rt = self.channels.get(key)
@@ -2059,6 +2084,8 @@ class AgentManager:
                     rt.last_error = None
                     if bitrate is not None and bitrate > 0:
                         rt.bitrate_kbps = bitrate
+                    if speed_x is not None:
+                        rt.speed_x = max(0.0, speed_x)
 
     def reload_http_workers_after_code_update(self) -> None:
         """Reload non-supervisor Gunicorn workers after app.py is replaced."""
@@ -5403,6 +5430,11 @@ class AgentManager:
             threading.Thread(
                 target=self.read_errors_file, args=(key, process, rt.error_log_path), daemon=True
             ).start()
+            threading.Thread(
+                target=self.probe_runtime_metadata,
+                args=(key, process, active_target, active_program_id),
+                daemon=True,
+            ).start()
         else:
             threading.Thread(target=self.read_progress, args=(key, process), daemon=True).start()
             threading.Thread(target=self.read_errors, args=(key, process), daemon=True).start()
@@ -5549,7 +5581,8 @@ class AgentManager:
                     if "Video:" in line:
                         dimension = VIDEO_DIMENSION_RE.search(line)
                         fps_match = VIDEO_FPS_RE.search(line)
-                        if dimension or fps_match:
+                        tbr_match = VIDEO_TBR_RE.search(line)
+                        if dimension or fps_match or tbr_match:
                             with self.lock:
                                 rt = self.channels.get(key)
                                 if not rt or rt.process is not process:
@@ -5560,6 +5593,13 @@ class AgentManager:
                                 if fps_match:
                                     try:
                                         rt.live_fps = max(rt.live_fps, float(fps_match.group(1)))
+                                    except ValueError:
+                                        pass
+                                elif tbr_match:
+                                    try:
+                                        tbr_value = float(tbr_match.group(1))
+                                        if 1.0 <= tbr_value <= 240.0:
+                                            rt.live_fps = max(rt.live_fps, tbr_value)
                                     except ValueError:
                                         pass
         except OSError as exc:
@@ -5648,7 +5688,8 @@ class AgentManager:
             if "Video:" in line:
                 dimension = VIDEO_DIMENSION_RE.search(line)
                 fps_match = VIDEO_FPS_RE.search(line)
-                if dimension or fps_match:
+                tbr_match = VIDEO_TBR_RE.search(line)
+                if dimension or fps_match or tbr_match:
                     with self.lock:
                         rt = self.channels.get(key)
                         if not rt or rt.process is not process:
@@ -5659,6 +5700,13 @@ class AgentManager:
                         if fps_match:
                             try:
                                 rt.live_fps = max(rt.live_fps, float(fps_match.group(1)))
+                            except ValueError:
+                                pass
+                        elif tbr_match:
+                            try:
+                                tbr_value = float(tbr_match.group(1))
+                                if 1.0 <= tbr_value <= 240.0:
+                                    rt.live_fps = max(rt.live_fps, tbr_value)
                             except ValueError:
                                 pass
         if recent:
@@ -6095,6 +6143,71 @@ class AgentManager:
         if out.exists():
             shutil.rmtree(out, ignore_errors=True)
         self.save()
+
+    # STREAMFORGE_NODE_SUPERVISOR_SPEED_FPS_V1425: supervisor FFmpeg stdout
+    # is discarded to /dev/null (V115 crash safety), so channel speed is
+    # derived from HLS media-time production instead of the progress pipe.
+    @staticmethod
+    def _parse_hls_playlist_segments(playlist: Path) -> list[tuple[int, float]]:
+        """Return (global_segment_index, duration_seconds) per playlist entry."""
+        try:
+            lines = playlist.read_text(errors="replace").splitlines()
+        except OSError:
+            return []
+        media_sequence = 0
+        pending: float | None = None
+        entries: list[tuple[int, float]] = []
+        for raw in lines:
+            line = raw.strip()
+            if line.startswith("#EXT-X-MEDIA-SEQUENCE:"):
+                try:
+                    media_sequence = int(line.split(":", 1)[1])
+                except ValueError:
+                    pass
+            elif line.startswith("#EXTINF:"):
+                try:
+                    pending = float(line[len("#EXTINF:"):].split(",", 1)[0])
+                except ValueError:
+                    pending = None
+            elif line and not line.startswith("#"):
+                entries.append((media_sequence + len(entries), pending or 0.0))
+                pending = None
+        return entries
+
+    @staticmethod
+    def _hls_media_clock_advance(
+        state: dict[str, Any], segments: list[tuple[int, float]]
+    ) -> None:
+        """Accumulate media seconds for segments newer than the last seen index."""
+        if not segments:
+            return
+        last_index = state.get("last_index")
+        if last_index is None:
+            state["last_index"] = segments[-1][0]
+            return
+        media_seconds = float(state.get("media_seconds") or 0.0)
+        newest = int(last_index)
+        for index, duration in segments:
+            if index > newest:
+                media_seconds += float(duration)
+                newest = index
+        state["last_index"] = newest
+        state["media_seconds"] = media_seconds
+
+    @staticmethod
+    def _hls_production_speed(samples: list[tuple[float, float]]) -> float | None:
+        """Media seconds produced per wall second across the sampled window."""
+        if len(samples) < 2:
+            return None
+        start_time, start_media = samples[0]
+        end_time, end_media = samples[-1]
+        span = end_time - start_time
+        if span < 4.0:
+            return None
+        produced = end_media - start_media
+        if produced <= 0:
+            return 0.0
+        return produced / span
 
     @staticmethod
     def _hls_output_state(key: str, segment_time: int = 1) -> tuple[bool, bool]:
