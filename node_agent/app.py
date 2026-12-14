@@ -13175,10 +13175,28 @@ label:has(>input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])
     table-layout:fixed!important;
   }
 
+  /* STREAMFORGE_NODE_HIDDEN_CELLS_STAY_IN_ROW_V1420: `display:none` removes the
+     cell from the row altogether, so every later cell shifts one column to the
+     left. The trailing actions cell (⋮) therefore landed in the collapsed
+     `node-col-stream` track (0px wide, content overflowing) while the
+     `col.node-col-more` track (5%) kept its width with no cell in it — the
+     empty, header-less strip seen at the right edge of the table. Keep the
+     cell in the row as a zero-sized table-cell and hide only its content. */
   .node-manage-channel-table .node-stream-summary,
   .node-manage-channel-table .node-codec,
   .node-manage-channel-table .node-speed-cell,
   .node-manage-channel-table .node-fps-cell{
+    padding:0!important;
+    border:0!important;
+    font-size:0!important;
+    line-height:0!important;
+    white-space:nowrap!important;
+    overflow:hidden!important;
+  }
+  .node-manage-channel-table .node-stream-summary>*,
+  .node-manage-channel-table .node-codec>*,
+  .node-manage-channel-table .node-speed-cell>*,
+  .node-manage-channel-table .node-fps-cell>*{
     display:none!important;
   }
 
