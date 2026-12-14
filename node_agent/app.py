@@ -2184,6 +2184,12 @@ class AgentManager:
         target = bool(payload.independent_mode)
         self.local_channel_limit = max(0, min(100000, int(payload.local_channel_limit or 0)))
         self.total_max_connections = max(0, min(1000000, int(payload.total_max_connections or 0)))
+        # STREAMFORGE_NODE_LOCAL_CHANNEL_LIMIT_PERSIST_V1419: this allowance is
+        # read back from panel.json by the control worker that renders the Node
+        # panel (it is not the channel owner while the dedicated supervisor is
+        # enabled). Without the write it stayed in this process's memory, so the
+        # "Add local channel" button never appeared however Main set the limit.
+        self.patch_panel_file({"local_channel_limit": int(self.local_channel_limit)})
         # STREAMFORGE_NODE_MODE_SYNC_NO_ACCESS_ALIAS_CLOBBER_V1149:
         # STREAMFORGE_NODE_ACCESS_SINGLE_OWNER_WRITES_V1150:
         # Mode synchronization owns only total_max_connections in access.json.
@@ -4164,6 +4170,40 @@ class AgentManager:
                 self.users[token] = user.model_copy(update={"xtream_output_url": current})
                 changed += 1
         return changed
+
+    def patch_panel_file(self, updates: dict[str, Any]) -> None:
+        """Merge small cross-process fields into panel.json.
+
+        STREAMFORGE_NODE_LOCAL_CHANNEL_LIMIT_PERSIST_V1419: mode sync runs in
+        the channel-supervisor process while the Node panel is rendered by the
+        control worker, which only ever learns panel state by re-reading this
+        file. A value kept in one process's memory therefore never reaches the
+        page that needs it. Merge the owned keys instead of serializing this
+        process's snapshot, under the same lock save_users() holds while it
+        rewrites panel.json.
+        """
+        PANEL_FILE.parent.mkdir(parents=True, exist_ok=True)
+        USERS_LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with USERS_LOCK_FILE.open("a+", encoding="utf-8") as lock_handle:
+            fcntl.flock(lock_handle.fileno(), fcntl.LOCK_EX)
+            try:
+                try:
+                    raw = json.loads(PANEL_FILE.read_text(encoding="utf-8"))
+                except (OSError, ValueError, TypeError):
+                    raw = {}
+                if not isinstance(raw, dict):
+                    raw = {}
+                raw.update(updates)
+                temp = PANEL_FILE.with_name(
+                    f".{PANEL_FILE.name}.{os.getpid()}.{secrets.token_hex(6)}.tmp"
+                )
+                try:
+                    temp.write_text(json.dumps(raw, separators=(",", ":")), encoding="utf-8")
+                    temp.replace(PANEL_FILE)
+                finally:
+                    temp.unlink(missing_ok=True)
+            finally:
+                fcntl.flock(lock_handle.fileno(), fcntl.LOCK_UN)
 
     def _save_panel_state_only(self) -> None:
         # Public workers may learn a newer Main URL from heartbeat, but must never

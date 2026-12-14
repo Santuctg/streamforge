@@ -1,3 +1,11 @@
+## 14.19 - 2026-12-14
+
+- Node panel: setting the **Node-local channel limit** on Main now actually unlocks **Add local channel** on the Node. The allowance was published by Main and received by `/api/v1/mode/sync`, but that sync runs in the channel-supervisor process while the panel is rendered by the control worker — which learns panel state only by re-reading `panel.json`, a file the sync never wrote. The serving process therefore kept limit 0 forever, so `can_add` stayed false and the button never appeared however the limit was set (and `enforce_local_channel_capacity()` refused creation with "disabled by the Main Panel" even if it had).
+- `sync_mode` now merges the owned field into `panel.json` (new `patch_panel_file()`, atomic rename under the same lock `save_users()` holds while it rewrites that file), and the panel process recovers it through the `load_users()` call it already performs after the supervisor RPC and at startup. The value also survives a Node restart now, which it previously did not.
+- Independent Node mode was unaffected (it is persisted through `panel-users.json`), which is why the symptom appeared only for the numeric allowance.
+- New contract test `scripts/test_v1419_node_local_channel_limit.py` drives `sync_mode`, the cross-process reload and the rendered page: persistence, recovery, the button, the allowance text, the capacity check, plus guards for the "creation disabled" state, Independent mode and the `channels.create` gate.
+- Node Agent blob repointed to `fde06e42f8bf47043e8acb53f9b3666c9e3a7f50` across the v14.04-v14.19 updater chain, with the previous blob kept in every allow-list.
+
 ## 14.18 - 2026-12-14
 
 - Node panel: playlist users can now be enabled and disabled. The Playlist users page always *displayed* Enabled/Disabled in the Access column but offered no control, and the Edit form shipped with `enabled_html = ""` while its POST never wrote `current.enabled` — so a user switched off at creation could never be switched back on. The Actions column now carries a one-click Enable/Disable button (`stream_users.edit` only) and the Edit form carries the Enabled checkbox again, both persisting the same flag.

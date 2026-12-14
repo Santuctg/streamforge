@@ -2,7 +2,7 @@
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # The v14.15 updater (force_update_v1415.sh), the v14.16 updater
-# (force_update_v1416.sh) and the v14.17 updater (force_update_v1417.sh)
-# stay in the package so older staged releases keep their chain; this
-# release installs through v14.18.
-exec /usr/bin/env bash "$SCRIPT_DIR/force_update_v1418.sh" "$@"
+# (force_update_v1416.sh), the v14.17 updater (force_update_v1417.sh) and the
+# v14.18 updater (force_update_v1418.sh) stay in the package so older staged
+# releases keep their chain; this release installs through v14.19.
+exec /usr/bin/env bash "$SCRIPT_DIR/force_update_v1419.sh" "$@"
