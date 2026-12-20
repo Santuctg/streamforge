@@ -4,6 +4,9 @@
 {% block content %}
 <style>
 .user-notification-settings{display:grid;grid-template-columns:minmax(210px,1.2fr) minmax(170px,1fr) minmax(190px,.9fr) minmax(190px,.9fr);gap:12px;align-items:stretch;padding:14px;border:1px solid var(--sf-bd-315f75);border-radius:10px;background:var(--sf-bg-0c171f)}.user-notification-settings>label{min-width:0;margin:0}.user-notification-settings>.check{display:grid!important;grid-template-columns:18px minmax(0,1fr)!important;align-items:start!important;gap:9px!important;padding:11px!important;border:1px solid var(--line)!important;border-radius:8px!important;background:var(--sf-bg-0b1118)!important}.user-notification-settings>.check input{width:16px!important;height:16px!important;margin:2px 0 0!important}.user-notification-settings>.check span{display:grid;gap:3px}.user-notification-settings>.check small{color:var(--muted);font-size:10px}@media(max-width:1100px){.user-notification-settings{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.user-notification-settings{grid-template-columns:1fr}}
+/* STREAMFORGE_USER_EXPIRY_MOBILE_COMPACT_V2900: iOS renders datetime-local
+   centered with an auto-zoom font; left-align it on phones (same as node_form). */
+@media(max-width:760px){input[type="datetime-local"]{padding-top:0;padding-bottom:0;text-align:left;font-size:16px}}
 </style>
 <form class="form-layout" method="post" action="{{ '/users/' ~ user.id ~ '/edit' if user and user.id else '/users/new' }}" data-user-delivery-form>
 {% if error %}<div class="alert danger wide">{{ error }}</div>{% endif %}

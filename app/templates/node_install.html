@@ -66,6 +66,10 @@
   text-align:left!important;
   line-height:1.45!important;
 }
+/* STREAMFORGE_NODE_OPTION_CHECK_MOBILE_COMPACT_V2900: the 126px vertical
+   centering exists for the desktop multi-column row. In the single-column
+   phone layout nothing is aligned against, so drop it (top-align instead). */
+@media(max-width:900px){.node-install-five-options-grid>.node-install-option-card.node-install-option-check{min-height:0!important;justify-content:flex-start!important;padding-block:12px!important}}
 
 
 </style>

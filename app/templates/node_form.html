@@ -55,6 +55,11 @@
 .node-expiry-shortcut.node-expiry-clear{background:rgba(255,150,159,.1);border-color:rgba(255,150,159,.34);color:#ff969f}
 .node-expiry-shortcut.node-expiry-clear:hover{background:rgba(255,150,159,.2)}
 .node-expiry-section input[type="datetime-local"]{width:100%}
+/* STREAMFORGE_NODE_EXPIRY_MOBILE_COMPACT_V2900: iOS WebKit renders
+   datetime-local centered with an auto-zoom font. Match the other inputs
+   on phones: left-aligned, 16px (no zoom). Height stays at the global
+   input{height:40px} rule, same as every other field. */
+@media(max-width:760px){.node-expiry-section input[type="datetime-local"]{padding-top:0;padding-bottom:0;text-align:left;font-size:16px}}
 
 /* STREAMFORGE_NODE_OPTION_TRUE_VERTICAL_CENTER_V2300 */
 .node-five-options-grid>.node-option-card.node-option-check{
@@ -89,6 +94,10 @@
   text-align:left!important;
   line-height:1.45!important;
 }
+/* STREAMFORGE_NODE_OPTION_CHECK_MOBILE_COMPACT_V2900: the 126px vertical
+   centering exists for the desktop multi-column row. In the single-column
+   phone layout nothing is aligned against, so drop it (top-align instead). */
+@media(max-width:900px){.node-five-options-grid>.node-option-card.node-option-check{min-height:0!important;justify-content:flex-start!important;padding-block:12px!important}}
 
 /* STREAMFORGE_DELEGATED_DNS01_UI_V41 */
 /* STREAMFORGE_DNS01_LAYOUT_SPACING_V99R2 */

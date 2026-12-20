@@ -11,5 +11,5 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # (force_update_v1426.sh), the v14.27 updater (force_update_v1427.sh), the
 # v14.28 updater (force_update_v1428.sh) and the v14.29 updater
 # (force_update_v1429.sh) stay in the package so older staged
-# releases keep their chain; this release installs through v14.29.
-exec /usr/bin/env bash "$SCRIPT_DIR/force_update_v1429.sh" "$@"
+# releases keep their chain; this release installs through v14.30.
+exec /usr/bin/env bash "$SCRIPT_DIR/force_update_v1430.sh" "$@"

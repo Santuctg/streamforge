@@ -16,6 +16,13 @@
 #geoip-settings-form>label.check.geo-maxmind-field:not(.geo-credential-remove){min-width:340px!important}
 #geoip-settings-form>label.check input[type="checkbox"]{width:16px!important;height:16px!important;min-width:16px!important;flex:0 0 16px!important;margin:0!important}
 #geoip-settings-form>label.check span{display:block;white-space:nowrap!important;line-height:1.35}
+/* STREAMFORGE_GEOIP_CHECK_MOBILE_COMPACT_V2900: 72px fixed-height nowrap rows
+   waste space and can overflow narrow phones; compact them on phones only. */
+@media(max-width:760px){
+  #geoip-settings-form>label.check{min-height:0!important;min-width:0!important;max-width:none!important;width:100%!important;white-space:normal!important}
+  #geoip-settings-form>label.check.geo-maxmind-field{min-width:0!important}
+  #geoip-settings-form>label.check span{white-space:normal!important}
+}
 #geoip-settings-form input:not([type="checkbox"]),#geoip-settings-form select{width:100%}
 /* STREAMFORGE_GEOIP_ACTIONS_RIGHT_SPACED_V99R16 */
 .geoip-primary-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin:22px 18px 18px;padding-top:2px}
