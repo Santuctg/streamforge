@@ -738,9 +738,11 @@ body.backup-modal-open{overflow:hidden}
 @media(max-width:760px){
   .backup-edit-modal{padding:10px}
   .backup-edit-modal-dialog,.backup-edit-modal-dialog-wide{width:calc(100vw - 20px);max-height:calc(100vh - 20px)}
-  /* STREAMFORGE_BACKUP_TIME_MOBILE_COMPACT_V2900: iOS styles time inputs
-     natively (centered, auto-zoom font); left-align them on phones. */
-  input[type="time"]{padding-top:0;padding-bottom:0;text-align:left;font-size:16px}
+  /* STREAMFORGE_BACKUP_TIME_MOBILE_COMPACT_V2900 / STREAMFORGE_EXPIRY_INPUT_SIZE_V1432:
+     iOS renders the value inside ::-webkit-datetime-edit; left-align it there
+     too and drop the v14.30 font-size:16px so time inputs match their sibling
+     inputs exactly. */
+  input[type="time"]{padding-top:0;padding-bottom:0;text-align:left}input[type="time"]::-webkit-datetime-edit{text-align:left;font-size:inherit}
 }
 
 /* STREAMFORGE_BACKUPS_MOBILE_LAYOUT_FIX_V2306 */

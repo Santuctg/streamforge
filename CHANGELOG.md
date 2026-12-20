@@ -1,3 +1,10 @@
+## 14.32 - 2026-12-21
+
+- **iPhone: the expiry box still looked bigger than the fields beside it** (user screenshot). The v14.30 anti-zoom rule pinned `Node subscription expiry` (and the User expiry / Backup time inputs) at `font-size:16px` while every sibling input renders at 11px — measured in WebKit at a 390px iPhone viewport: expiry 16px vs sibling 11px, same 40px height — so the text, and with it the box, looked oversized. iOS also draws the value inside its internal `::-webkit-datetime-edit`, which kept its own alignment.
+- Fix (marker `STREAMFORGE_EXPIRY_INPUT_SIZE_V1432` in `app/templates/node_form.html`, `user_form.html`, `backups.html`): drop the font override so these fields inherit exactly the same cascade as their siblings, keep the phone padding + left align, and left-align/font-inherit the value on `::-webkit-datetime-edit`. Re-measured in WebKit at the iPhone viewport: expiry now 11px = sibling 11px, left-aligned, same 40px height. Trade-off: tapping the field on iOS now zooms like every other input in the panel.
+- New contract test `scripts/test_v1432_expiry_input_size_fix.py` (RED → GREEN); `scripts/test_v1432_updater.py` covers the staged install and `scripts/verify_v1432_patch_roundtrip.py` carries the v14.31 timezone and earlier contracts forward.
+- Node Agent unchanged: blob stays `de0daba501c17bf476d09f42a2fac73f269d513e`; the v14.31 expiry shortcut wall-clock fix, v14.29 day-aware uptime refresh, v14.28 non-blocking audio probe, v14.27 AAC transcode and H preview fixes, and earlier fixes are carried unchanged.
+
 ## 14.31 - 2026-12-21
 
 - Node edit form **expiry +1/+2 month shortcuts lost 6 hours on every click.** Live-reproduced on the running server: `2026-12-18T06:00` +1 month produced `2027-01-18T00:00` instead of `2027-01-18T06:00`, and `+2 months` did the same; a browser outside Bangladesh shifted by its own offset (New York: `11:00`), and `Jan 31 + 1 month` overflowed to `Mar 3`.
