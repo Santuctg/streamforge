@@ -535,6 +535,10 @@
   // STREAMFORGE_NODE_EXPIRY_BACKDATE_ALLOWED_V1292: no min clamp — operators
   // may backdate on purpose (e.g. to re-test or keep a node's lock enforced);
   // stale/past dates are shown as EXPIRED by both panels.
+  // STREAMFORGE_EXPIRY_TZ_DRIFT_V1431: +N months is wall-clock (BD) arithmetic
+  // on the datetime-local string — never Date#toISOString(), which converts to
+  // UTC and shifted every click by the browser's offset (−6h in Bangladesh);
+  // Date#setMonth also overflowed month-end dates (Jan 31 + 1 month → Mar 3).
   document.querySelectorAll('.node-expiry-shortcut').forEach((btn) => {
     btn.addEventListener('click', () => {
       const offset = btn.dataset.offset || '';
@@ -542,14 +546,18 @@
         field.value = '';
         return;
       }
-      const base = field.value || minNow;
-      const d = new Date(base + ':00');
       const m = offset.match(/^\+(\d+) months?$/);
-      if (m) {
-        const months = parseInt(m[1], 10);
-        d.setMonth(d.getMonth() + months);
-      }
-      field.value = d.toISOString().slice(0, 16);
+      if (!m) return;
+      const base = field.value || minNow;
+      const parts = base.split(/[-T:]/).map(Number); // [Y, M, D, h, min] wall-clock
+      let year = parts[0];
+      let month = parts[1] - 1 + parseInt(m[1], 10);
+      year += Math.floor(month / 12);
+      month = ((month % 12) + 12) % 12;
+      const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+      const day = Math.min(parts[2], lastDay);
+      const pad = (n) => String(n).padStart(2, '0');
+      field.value = `${year}-${pad(month + 1)}-${pad(day)}T${pad(parts[3])}:${pad(parts[4])}`;
     });
   });
 })();
