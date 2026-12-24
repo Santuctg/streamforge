@@ -7814,7 +7814,14 @@ def _node_channel_display_ids() -> dict[str, int]:
     local_rows = sorted((item for item in rows if item[1].catalog_owner == "local"), key=order)
     # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: numbering rule — local channels get
     # 1..N, and a Main channel shows its Channel No. offset by N local rows.
-    local_count = len(local_rows)
+    # STREAMFORGE_NODE_ALLOWANCE_SERIAL_V1434: the offset reserves the whole
+    # allowed local block — max(actual local rows, the Main Panel's
+    # local_channel_limit) — so Main serials start after the allowance even
+    # while some slots are still empty (CNBOX: limit 10, 8 rows → Main starts
+    # at 11, slots 9-10 wait for the remaining local channels) and never move
+    # when local channels are added or removed later. limit 0 (creation
+    # disabled / independent mode) keeps the actual count, so no gap appears.
+    local_count = max(len(local_rows), int(getattr(manager, "local_channel_limit", 0) or 0))
     result = {key: index for index, (key, _config) in enumerate(local_rows, 1)}
     for key, config in main_rows:
         base = int(getattr(config, "channel_no", None) or getattr(config, "display_id", None) or 100000)

@@ -1,3 +1,11 @@
+## 14.34 - 2026-12-24
+
+- **Node display serial now reserves the ALLOWED local-channel block** (user request: "if I allow 10 local channels on the node, the main server's channel serial starts from 11"). The serial offset used the *actual* local row count, so CNBOX (allowance `local_channel_limit` = 10, only 8 local channels added) numbered Main channels from 9 — and every local channel added later renumbered all Main channels.
+- Fix (marker `STREAMFORGE_NODE_ALLOWANCE_SERIAL_V1434` in `node_agent/app.py`): `_node_channel_display_ids` offsets Main rows by `max(actual local rows, local_channel_limit)` — CNBOX now shows Local 1-8, reserved slots 9-10, then T sports=11, Sports 2=12, Sports 3=13, A Sports=15; the serials never move when local channels are added or removed. `local_channel_limit` = 0 (creation disabled / independent mode) keeps the historic actual-count behaviour, so no gap appears there.
+- Every surface numbers from that one source — admin channel tables, Web Player order, M3U and Xtream stay mutually consistent (the v14.33 guarantee); sort order is unchanged (local rows first, then Main in Channel No. order).
+- New contract test `scripts/test_v1434_node_allowance_serial.py` (RED → GREEN against a stubbed `manager`); `scripts/test_v1434_updater.py` covers the staged install and `scripts/verify_v1434_patch_roundtrip.py` carries the v14.33 local/main order and earlier contracts forward.
+- Node Agent blob changes again: `d580c582a885feedcd2100eebe17c867f0257e10` → `9b9adc19d613b9264ac08b0e81cd871c2a7a8cea`; the v14.33 local/main order fix, v14.32 expiry input size fix, v14.31 wall-clock shortcut fix, v14.29 day-aware uptime refresh and earlier fixes are carried unchanged.
+
 ## 14.33 - 2026-12-24
 
 - **Node player channel serials interleaved after adding a local channel** (user report on CNBOX: "channel serial 1-8 … node-র ১ নম্বর চ্যানেলের পর main server-এর ১ নম্বর চ্যানেল"). Live-verified on `cnbox.tv`: the "All" list read `Local 1, T sports (Main 1), Local 2, Sports 2, Local 3, Sports 3, Local 4, A Sports (Main 5), Local 5 …`.
