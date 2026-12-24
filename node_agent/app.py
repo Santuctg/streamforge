@@ -16083,6 +16083,33 @@ def _node_xtream_user(username: str, password: str) -> NodeUserConfig | None:
     return None
 
 
+def _webplayer_channel_sort_key(
+    item: NodeUserChannel,
+    category_position: dict[str, int],
+    display_ids: dict[str, int],
+) -> tuple:
+    """STREAMFORGE_NODE_LOCAL_MAIN_ORDER_V1433: category, then display number.
+
+    The raw Channel No. is not unique across catalogs — Node-local rows number
+    1..N while Main rows keep their own Channel No. (1, 2, 3 ...) — so ordering
+    by it interleaved the two catalogs inside one category (local 1, Main 1,
+    local 2, Main 2, ...) and disagreed with the displayed serial (local 1..N,
+    Main = Channel No. + N).  Order by the collision-free Node display number
+    instead: local rows come first and Main rows keep their Main order.  A
+    snapshot row with no live runtime row has no display number and sorts
+    after every numbered row.
+    """
+    display_no = display_ids.get(item.key)
+    if display_no is None:
+        display_no = 100000 + int(getattr(item, "channel_no", 0) or 0)
+    return (
+        category_position.get((item.category or "Uncategorized").strip().lower() or "uncategorized", 100000),
+        int(display_no),
+        item.name.lower(),
+        item.key,
+    )
+
+
 def _effective_user_channels(user: NodeUserConfig) -> list[NodeUserChannel]:
     manager.reload_channel_catalog_if_changed()
     profile = None
@@ -16226,11 +16253,9 @@ def _effective_user_channels(user: NodeUserConfig) -> list[NodeUserChannel]:
 
     # STREAMFORGE_NODE_GLOBAL_ORDER_V1401: the legacy per-user channel order
     # loop is gone; within a category the global Channel No. decides order.
-    return sorted(enriched, key=lambda item: (
-        category_position.get((item.category or 'Uncategorized').strip().lower() or 'uncategorized', 100000),
-        int(getattr(item, 'channel_no', 0) or getattr(item, 'stream_id', 0) or 100000),
-        item.name.lower(), item.key,
-    ))
+    # STREAMFORGE_NODE_LOCAL_MAIN_ORDER_V1433: the raw Channel No. collides
+    # between catalogs, so order by the Node display number instead.
+    return sorted(enriched, key=lambda item: _webplayer_channel_sort_key(item, category_position, display_ids))
 
 
 def _channel_playback_ready(channel_key: str) -> bool:
