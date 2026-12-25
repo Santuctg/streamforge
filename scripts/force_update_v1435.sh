@@ -53,6 +53,7 @@ python3 "$SRC/scripts/verify_template_syntax.py" "$SRC" || die "package template
 # workers-card module, dashboard card, render hook or node-side markers.
 [[ -f "$SRC/app/worker_stats.py" ]] || die "package missing app/worker_stats.py"
 grep -Fq 'STREAMFORGE_MAIN_WORKER_STATS_V1435' "$SRC/app/worker_stats.py" || die "package worker_stats.py lacks the v14.35 worker stats module"
+grep -Fq 'STREAMFORGE_MAIN_WORKER_STATS_V1435' "$SRC/app/system_metrics.py" || die "package system_metrics.py lacks the v14.35 workers snapshot key"
 grep -Fq 'STREAMFORGE_MAIN_WORKERS_CARD_V1435' "$SRC/app/templates/dashboard.html" || die "package dashboard.html lacks the v14.35 Workers card"
 grep -Fq 'STREAMFORGE_MAIN_WORKERS_RENDER_V1435' "$SRC/app/static/app.js" || die "package app.js lacks the v14.35 Workers render hook"
 grep -Fq 'STREAMFORGE_NODE_WORKER_STATS_V1435' "$SRC/node_agent/app.py" || die "package node_agent/app.py lacks the v14.35 node worker stats"
@@ -65,6 +66,7 @@ FILES=(
   app/main.py
   app/models.py
   app/notification_manager.py
+  app/system_metrics.py
   app/worker_stats.py
   app/permissions.py
   app/playlist_ordering.py

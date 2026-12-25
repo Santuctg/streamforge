@@ -18,6 +18,7 @@ FILES = (
     "app/node_manager.py",
     "app/db.py",
     "app/main.py",
+    "app/system_metrics.py",
     "app/models.py",
     "app/notification_manager.py",
     "app/permissions.py",
@@ -741,6 +742,9 @@ with tempfile.TemporaryDirectory(prefix="sf-v1427-") as temporary:
     assert "STREAMFORGE_NODE_WORKERS_CARD_V1435" in staged_node
     staged_worker_stats = (installed / "app" / "worker_stats.py").read_text(encoding="utf-8")
     assert "STREAMFORGE_MAIN_WORKER_STATS_V1435" in staged_worker_stats
+    staged_system_metrics = (installed / "app" / "system_metrics.py").read_text(encoding="utf-8")
+    assert "STREAMFORGE_MAIN_WORKER_STATS_V1435" in staged_system_metrics
+    assert '"workers": worker_stats.snapshot()' in staged_system_metrics
     # v14.21 contract: the staged Node Agent must keep the trailing Info/Log
     # actions square at laptop widths (901-1500px): a 13% colgroup track with
     # 6px side padding (>=95px content box at 901px) and buttons pinned to a

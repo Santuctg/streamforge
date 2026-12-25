@@ -154,7 +154,9 @@ def main():
     for marker in ("STREAMFORGE_MAIN_WORKERS_RENDER_V1435", "data-workers-rows"):
         check(f"app.js has {marker}", marker in js)
     check("system_metrics exposes workers key", '"workers"' in sm and "worker_stats" in sm)
-    check("main.py registers WorkerStatsMiddleware", "WorkerStatsMiddleware" in main_py)
+    check("main.py imports WorkerStatsMiddleware",
+          "from .worker_stats import WorkerStatsMiddleware" in main_py)
+    check("main.py registers WorkerStatsMiddleware", "app.add_middleware(WorkerStatsMiddleware)" in main_py)
     check("main.py starts the stats loop", "worker_stats.start()" in main_py)
 
     if failures:

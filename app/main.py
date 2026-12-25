@@ -58,6 +58,7 @@ from .permissions import (
 )
 from .stream_info import probe_stream
 from .system_metrics import available_network_interfaces, system_metrics
+from .worker_stats import WorkerStatsMiddleware
 from . import worker_stats
 from .metrics_history import MetricsHistory
 from .backup_manager import load_targets as load_backup_targets, add_target as add_backup_target, delete_target as delete_backup_target, run_target as run_backup_target, run_due_targets as run_due_backup_targets, google_drive_status as backup_google_drive_status, test_google_drive_connection as test_backup_google_drive_connection, save_google_oauth_credentials, load_google_oauth_credentials, save_google_drive_token, test_destination as test_backup_destination, update_target as update_backup_target, list_local_backup_archives, resolve_local_backup_archive, list_target_backup_archives, fetch_target_backup_archive, delete_target_backup_archive, local_backup_settings, save_local_backup_settings, run_local_backup, backup_encryption_enabled, save_backup_encryption_passphrase, clear_backup_encryption_passphrase, prepare_restore_archive
