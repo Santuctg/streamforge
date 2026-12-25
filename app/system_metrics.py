@@ -9,6 +9,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from . import worker_stats
+
 _PROC_STAT = Path("/proc/stat")
 _PROC_MEMINFO = Path("/proc/meminfo")
 _PROC_NET_DEV = Path("/proc/net/dev")
@@ -498,6 +500,8 @@ class SystemMetricsSampler:
                     "interfaces": self._interfaces,
                 },
                 "gpu": self._gpu.snapshot(),
+                # STREAMFORGE_MAIN_WORKER_STATS_V1435
+                "workers": worker_stats.snapshot(),
                 "uptime_seconds": _read_uptime(),
                 "captured_at": time.time(),
             }

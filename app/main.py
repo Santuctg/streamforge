@@ -58,6 +58,7 @@ from .permissions import (
 )
 from .stream_info import probe_stream
 from .system_metrics import available_network_interfaces, system_metrics
+from . import worker_stats
 from .metrics_history import MetricsHistory
 from .backup_manager import load_targets as load_backup_targets, add_target as add_backup_target, delete_target as delete_backup_target, run_target as run_backup_target, run_due_targets as run_due_backup_targets, google_drive_status as backup_google_drive_status, test_google_drive_connection as test_backup_google_drive_connection, save_google_oauth_credentials, load_google_oauth_credentials, save_google_drive_token, test_destination as test_backup_destination, update_target as update_backup_target, list_local_backup_archives, resolve_local_backup_archive, list_target_backup_archives, fetch_target_backup_archive, delete_target_backup_archive, local_backup_settings, save_local_backup_settings, run_local_backup, backup_encryption_enabled, save_backup_encryption_passphrase, clear_backup_encryption_passphrase, prepare_restore_archive
 from .ssh_installer import SSHInstallError, install_node_over_ssh, uninstall_node_over_ssh, run_node_admin_command_over_ssh
@@ -5261,6 +5262,8 @@ def _main_client_session_history_observer_loop() -> None:
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     global DISPLAY_TZ
+    # STREAMFORGE_MAIN_WORKER_STATS_V1435
+    worker_stats.start()
     # STREAMFORGE_PUBLIC_PROCESS_ISOLATION_V62:
     # Public WebPlayer/API workers run the same route module for compatibility,
     # but they must never execute control-plane startup/shutdown side effects.
@@ -5276,6 +5279,8 @@ async def lifespan(_app: FastAPI):
             connection_tracker.set_ttl(viewer_ttl)
             viewer_tracker.ttl_seconds = viewer_ttl
         yield
+        # STREAMFORGE_MAIN_WORKER_STATS_V1435
+        worker_stats.stop()
         return
 
     Path(settings.hls_root).mkdir(parents=True, exist_ok=True)
@@ -5352,6 +5357,8 @@ async def lifespan(_app: FastAPI):
     notification_worker.stop()
     metrics_history.stop()
     system_metrics.stop()
+    # STREAMFORGE_MAIN_WORKER_STATS_V1435
+    worker_stats.stop()
     # STREAMFORGE_MAIN_SUPERVISOR_SURVIVES_PANEL_RESTART_V1115:
     # Deliberately do not stop Local channels here.
 
@@ -5508,6 +5515,8 @@ app.add_middleware(
 # Added after SessionMiddleware so it wraps it and sees the session Set-Cookie.
 app.add_middleware(SecureSessionCookieMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
+# STREAMFORGE_MAIN_WORKER_STATS_V1435
+app.add_middleware(WorkerStatsMiddleware)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 app.mount("/channel-logos", RestoredAssetStaticFiles(directory=str(settings.logo_root), check_dir=False), name="channel-logos")
 app.mount("/node-logos", RestoredAssetStaticFiles(directory=str(settings.node_logo_root), check_dir=False), name="node-logos")

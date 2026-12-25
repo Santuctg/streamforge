@@ -1249,6 +1249,39 @@
       setText('[data-host-uptime]', formatHostUptime(data.uptime_seconds));
       const uptimeStat = document.querySelector('[data-system-uptime]');
       if (uptimeStat) uptimeStat.textContent = formatHostUptime(data.uptime_seconds);
+      // STREAMFORGE_MAIN_WORKERS_RENDER_V1435
+      const workersCard = systemMetricsPanel.querySelector('[data-workers-card]');
+      if (workersCard) {
+        const w = data.workers;
+        if (!w || !Array.isArray(w.workers)) {
+          workersCard.dataset.state = 'loading';
+          setText('[data-workers-summary]', '…');
+          setText('[data-workers-pools]', '');
+        } else {
+          workersCard.dataset.state = 'ok';
+          const t = w.totals || {};
+          const portLabel = (p) => {
+            const port = String(p || '').split(':').pop();
+            return ({'8800': 'control', '8811': 'public', '8821': 'gateway', '8810': 'panel'})[port] || (':' + port);
+          };
+          setText('[data-workers-summary]', `${t.busy || 0}/${t.alive || 0} busy`);
+          const parts = (w.pools || []).map((p) => `${portLabel(p.pool)} ${p.busy}/${p.alive}`);
+          if (t.stale) parts.push(`${t.stale} stale`);
+          if (t.peak_busy) parts.push(`peak ${t.peak_busy}`);
+          setText('[data-workers-pools]', parts.join(' · '));
+          const rows = (w.workers || []).slice();
+          const maxActive = Math.max(1, ...rows.map((r) => Number(r.active) || 0));
+          const tbody = systemMetricsPanel.querySelector('[data-workers-rows]');
+          if (tbody) {
+            tbody.innerHTML = rows.map((r) => {
+              const width = Math.max(2, Math.round((Number(r.active) || 0) / maxActive * 100));
+              return `<tr><td>${r.pid}</td><td>${portLabel(r.pool)}</td>` +
+                `<td class="sf-ws-${r.state}">${r.state}</td><td>${r.active}</td>` +
+                `<td><span class="sf-ws-bar"><i style="width:${width}%"></i></span></td></tr>`;
+            }).join('');
+          }
+        }
+      }
       // STREAMFORGE_MAIN_DASHBOARD_LIVE_CHARTS_V1280: let the Overview charts
       // extend their last point from this same poll.
       document.dispatchEvent(new CustomEvent('streamforge:system-metrics', {detail: data}));

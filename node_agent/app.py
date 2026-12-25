@@ -8254,6 +8254,8 @@ def _panel_page(user: PanelAccessUser, message: str = "") -> str:
   <div class="card"><span>Disk usage</span><b data-disk>{metrics.get('disk_percent', 0)}%</b><small class="hardware-summary"><span><span data-disk-used>{float(metrics.get('disk_used_bytes') or 0) / (1024 ** 3):.2f} GiB</span> used</span><span><span data-disk-free>{float(metrics.get('disk_free_bytes') or 0) / (1024 ** 3):.2f} GiB</span> free</span></small></div>
   <div class="card node-gpu-card" data-node-gpu-card{gpu_hidden}><span>GPU</span><b data-node-gpu>{gpu_usage}</b><small data-node-gpu-name>{gpu_name}</small><small class="node-gpu-summary"><span data-node-gpu-vram>{gpu_vram}</span><span data-node-gpu-temp>{gpu_temp}</span><span data-node-gpu-encoder>{gpu_encoder}</span><span><b data-node-gpu-streams>{gpu_streams}</b> streams</span></small></div>
   <div class="card"><span>Active channels</span><b data-active-channels>{active_channels}</b></div>
+  <!-- STREAMFORGE_NODE_WORKERS_CARD_V1435 -->
+  <div class="card node-workers-card" data-node-workers-card data-state="loading"><span>Workers</span><b data-node-workers-summary>…</b><small data-node-workers-pools>Collecting worker stats…</small></div>
   <div class="card"><span>System uptime</span><b data-system-uptime>{_human_duration(metrics.get('uptime_seconds') or 0)}</b><small>Node host uptime</small></div>
   <div class="card node-expiry-card"><span>Subscription expires</span><b class="{expiry_class}">{expiry_display}</b><small>Synchronized from Main Server</small></div>
 </section>
@@ -8273,7 +8275,7 @@ box-shadow:0 2px 10px rgba(0,0,0,.25);text-align:center}}
 const setText=(s,v)=>{const n=document.querySelector(s);if(n)n.textContent=v;};
 const formatDuration=(value)=>{let s=Math.max(0,Math.floor(Number(value)||0));const d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);s%=3600;const m=Math.floor(s/60);s%=60;return [d?d+'d':'',h?h+'h':'',m?m+'m':'',(!d&&!h&&!m)||s?s+'s':''].filter(Boolean).join(' ');};
 const formatGiB=(value)=>(Math.max(0,Number(value)||0)/1073741824).toFixed(2)+' GiB';
-async function refreshNodeDashboard(){try{const r=await fetch('/panel/status.json?_='+Date.now(),{cache:'no-store'});if(!r.ok)return;const d=await r.json();const m=d.metrics||{};const gpu=m.gpu||{};const gpuCard=document.querySelector('[data-node-gpu-card]');document.querySelectorAll('[data-node-gpu-history]').forEach(n=>n.hidden=!gpu.available);if(gpuCard){gpuCard.hidden=!gpu.available;if(gpu.available){setText('[data-node-gpu]',gpu.usage_percent==null?'—':Number(gpu.usage_percent||0).toFixed(1)+'%');setText('[data-node-gpu-name]',String(gpu.name||'GPU'));const total=Number(gpu.memory_total_bytes||0),used=Number(gpu.memory_used_bytes||0);setText('[data-node-gpu-vram]',total?(used/(1024**3)).toFixed(2)+' / '+(total/(1024**3)).toFixed(2)+' GiB':'shared / unavailable');setText('[data-node-gpu-temp]',gpu.temperature_c==null?'Temp —':Number(gpu.temperature_c||0).toFixed(0)+'°C');setText('[data-node-gpu-encoder]',String(gpu.encoder||'GPU encoder'));setText('[data-node-gpu-streams]',String(Number(gpu.active_streams||0)));}}setText('[data-live-users]',String(d.online_users||0));setText('[data-network-download]',Number(m.network_download_mbps||0).toFixed(2)+' Mb/s');setText('[data-network-upload]',Number(m.network_upload_mbps||0).toFixed(2)+' Mb/s');setText('[data-cpu]',Number(m.cpu_percent||0).toFixed(1)+'%');setText('[data-memory]',Number(m.memory_percent||0).toFixed(1)+'%');setText('[data-cpu-cores]',String(Number(m.cpu_cores||0)));setText('[data-cpu-load]',Number(m.load_1||0).toFixed(2));setText('[data-memory-used]',formatGiB(m.memory_used_bytes));setText('[data-memory-total]',formatGiB(m.memory_total_bytes));setText('[data-disk]',Number(m.disk_percent||0).toFixed(1)+'%');setText('[data-disk-used]',formatGiB(m.disk_used_bytes));setText('[data-disk-free]',formatGiB(m.disk_free_bytes));setText('[data-active-channels]',String(d.active_channels||0));setText('[data-system-uptime]',formatDuration(m.uptime_seconds||0));if(typeof window.streamforgeNodeLiveCharts==='function')window.streamforgeNodeLiveCharts(d);for(const [key,s] of Object.entries(d.channels||{})){const row=document.querySelector('[data-channel-row="'+CSS.escape(key)+'"]');if(!row)continue;const put=(sel,val)=>{const n=row.querySelector(sel);if(n)n.textContent=val;};const statusName=String(s.status||'down').toLowerCase();row.dataset.runtimeLive=statusName==='up'?'1':'0';const statusNode=row.querySelector('[data-channel-status]');if(statusNode){statusNode.textContent=s.status||'down';statusNode.className='node-runtime-status '+String(s.status||'down');}put('[data-channel-uptime]',formatDuration(statusName==='waiting'?(s.waiting_seconds||0):(s.uptime_seconds||0)));put('[data-channel-users]',String(s.online_users||0));put('[data-channel-resolution]',String(s.resolution||'Source'));put('[data-channel-bitrate]',String(s.bitrate_kbps||0)+' kb/s');put('[data-channel-speed]',Number(s.speed_x||0)>0?Number(s.speed_x).toFixed(2)+'x':'—');put('[data-channel-fps]',Number(s.fps||0)>0?String(Math.round(Number(s.fps)*100)/100):'—');const alert=row.querySelector('[data-node-runtime-alert]');if(alert){const hasError=Boolean(s.last_error)||Number(s.error_count||0)>0;const indicatorState=hasError?'has-error':(statusName==='up'?'healthy':'idle');alert.className='node-runtime-alert-dot '+indicatorState;alert.dataset.hasError=hasError?'1':'0';if(hasError){alert.dataset.tooltip=((Number(s.restart_count||0)>0?Number(s.restart_count)+' restarts':Number(s.error_count||0)+' recent errors')+' · click for details');alert.setAttribute('aria-label',alert.dataset.tooltip);}else{alert.removeAttribute('data-tooltip');alert.setAttribute('aria-label',statusName==='up'?'Up':(statusName==='waiting'?'Waiting for HLS output':'Down'));}}}if(typeof window.streamforgeFilterNodeDashboardRows==='function')window.streamforgeFilterNodeDashboardRows();}catch(_e){}}
+async function refreshNodeDashboard(){try{const r=await fetch('/panel/status.json?_='+Date.now(),{cache:'no-store'});if(!r.ok)return;const d=await r.json();const m=d.metrics||{};const gpu=m.gpu||{};const gpuCard=document.querySelector('[data-node-gpu-card]');document.querySelectorAll('[data-node-gpu-history]').forEach(n=>n.hidden=!gpu.available);if(gpuCard){gpuCard.hidden=!gpu.available;if(gpu.available){setText('[data-node-gpu]',gpu.usage_percent==null?'—':Number(gpu.usage_percent||0).toFixed(1)+'%');setText('[data-node-gpu-name]',String(gpu.name||'GPU'));const total=Number(gpu.memory_total_bytes||0),used=Number(gpu.memory_used_bytes||0);setText('[data-node-gpu-vram]',total?(used/(1024**3)).toFixed(2)+' / '+(total/(1024**3)).toFixed(2)+' GiB':'shared / unavailable');setText('[data-node-gpu-temp]',gpu.temperature_c==null?'Temp —':Number(gpu.temperature_c||0).toFixed(0)+'°C');setText('[data-node-gpu-encoder]',String(gpu.encoder||'GPU encoder'));setText('[data-node-gpu-streams]',String(Number(gpu.active_streams||0)));}}setText('[data-live-users]',String(d.online_users||0));setText('[data-network-download]',Number(m.network_download_mbps||0).toFixed(2)+' Mb/s');setText('[data-network-upload]',Number(m.network_upload_mbps||0).toFixed(2)+' Mb/s');setText('[data-cpu]',Number(m.cpu_percent||0).toFixed(1)+'%');setText('[data-memory]',Number(m.memory_percent||0).toFixed(1)+'%');setText('[data-cpu-cores]',String(Number(m.cpu_cores||0)));setText('[data-cpu-load]',Number(m.load_1||0).toFixed(2));setText('[data-memory-used]',formatGiB(m.memory_used_bytes));setText('[data-memory-total]',formatGiB(m.memory_total_bytes));setText('[data-disk]',Number(m.disk_percent||0).toFixed(1)+'%');setText('[data-disk-used]',formatGiB(m.disk_used_bytes));setText('[data-disk-free]',formatGiB(m.disk_free_bytes));setText('[data-active-channels]',String(d.active_channels||0));/* STREAMFORGE_NODE_WORKERS_RENDER_V1435 */{const wc=document.querySelector('[data-node-workers-card]');if(wc){const w=d.workers;if(w&&Array.isArray(w.workers)){wc.dataset.state='ok';const t=w.totals||{};const lbl=p=>{const port=String(p||'').split(':').pop();return({'8800':'control','8811':'public','8821':'gateway','8810':'panel'})[port]||(':'+port);};setText('[data-node-workers-summary]',`${t.busy||0}/${t.alive||0} busy`);const parts=(w.pools||[]).map(p=>`${lbl(p.pool)} ${p.busy}/${p.alive}`);const gw=d.public_gateway||{};if(gw.mode)parts.push(gw.ready?'gateway ready':'gateway NOT ready');if(t.stale)parts.push(`${t.stale} stale`);setText('[data-node-workers-pools]',parts.join(' · '));}}}setText('[data-system-uptime]',formatDuration(m.uptime_seconds||0));if(typeof window.streamforgeNodeLiveCharts==='function')window.streamforgeNodeLiveCharts(d);for(const [key,s] of Object.entries(d.channels||{})){const row=document.querySelector('[data-channel-row="'+CSS.escape(key)+'"]');if(!row)continue;const put=(sel,val)=>{const n=row.querySelector(sel);if(n)n.textContent=val;};const statusName=String(s.status||'down').toLowerCase();row.dataset.runtimeLive=statusName==='up'?'1':'0';const statusNode=row.querySelector('[data-channel-status]');if(statusNode){statusNode.textContent=s.status||'down';statusNode.className='node-runtime-status '+String(s.status||'down');}put('[data-channel-uptime]',formatDuration(statusName==='waiting'?(s.waiting_seconds||0):(s.uptime_seconds||0)));put('[data-channel-users]',String(s.online_users||0));put('[data-channel-resolution]',String(s.resolution||'Source'));put('[data-channel-bitrate]',String(s.bitrate_kbps||0)+' kb/s');put('[data-channel-speed]',Number(s.speed_x||0)>0?Number(s.speed_x).toFixed(2)+'x':'—');put('[data-channel-fps]',Number(s.fps||0)>0?String(Math.round(Number(s.fps)*100)/100):'—');const alert=row.querySelector('[data-node-runtime-alert]');if(alert){const hasError=Boolean(s.last_error)||Number(s.error_count||0)>0;const indicatorState=hasError?'has-error':(statusName==='up'?'healthy':'idle');alert.className='node-runtime-alert-dot '+indicatorState;alert.dataset.hasError=hasError?'1':'0';if(hasError){alert.dataset.tooltip=((Number(s.restart_count||0)>0?Number(s.restart_count)+' restarts':Number(s.error_count||0)+' recent errors')+' · click for details');alert.setAttribute('aria-label',alert.dataset.tooltip);}else{alert.removeAttribute('data-tooltip');alert.setAttribute('aria-label',statusName==='up'?'Up':(statusName==='waiting'?'Waiting for HLS output':'Down'));}}}if(typeof window.streamforgeFilterNodeDashboardRows==='function')window.streamforgeFilterNodeDashboardRows();}catch(_e){}}
 const channelSearch=document.querySelector('[data-node-channel-search]');const channelRows=[...document.querySelectorAll('[data-channel-search]')];const channelCount=document.querySelector('[data-node-filter-count]');const nodeSearchKey='streamforge.node.dashboard.search.v3';const norm=v=>{try{return String(v||'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase();}catch(_e){return String(v||'').toLocaleLowerCase();}};try{if(channelSearch&&!channelSearch.value)channelSearch.value=sessionStorage.getItem(nodeSearchKey)||'';}catch(_e){}const filterNodeRows=()=>{const tokens=norm(channelSearch?.value||'').trim().split(/\s+/).filter(Boolean);let visible=0;channelRows.forEach(row=>{const hay=norm(row.dataset.channelSearch||'');const isLive=row.dataset.runtimeLive!=='0';const match=isLive&&(!tokens.length||tokens.every(token=>hay.includes(token)));row.hidden=!match;if(match)visible+=1;});if(channelCount)channelCount.textContent=visible+' of '+channelRows.length;try{sessionStorage.setItem(nodeSearchKey,channelSearch?.value||'');}catch(_e){}};window.streamforgeFilterNodeDashboardRows=filterNodeRows;channelSearch?.addEventListener('input',filterNodeRows);channelSearch?.addEventListener('search',filterNodeRows);channelSearch?.addEventListener('keydown',event=>{if(event.key==='Enter')event.preventDefault();if(event.key==='Escape'&&channelSearch.value){event.preventDefault();channelSearch.value='';filterNodeRows();}});filterNodeRows();
 refreshNodeDashboard();setInterval(refreshNodeDashboard,3000);
 /* STREAMFORGE_ADAPTIVE_DASHBOARD_DATETIME_V1244 */const formatDashboardAxisTime=(date,spanMs)=>{const time=date.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});if(spanMs<=6*60*60*1000)return [time];const datePart=date.toLocaleDateString([],{day:'2-digit',month:'short',...(spanMs>31*24*60*60*1000?{year:'numeric'}:{})});if(spanMs<=48*60*60*1000)return [datePart,time];return [datePart]};const formatDashboardTooltipTime=date=>date.toLocaleString([],{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});const syncNodeCanvasSize=(canvas)=>{const box=canvas.getBoundingClientRect(),w=Math.max(360,Math.round(box.width||720)),h=Math.max(160,Math.round(box.height||260));if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;return [w,h]};const historyChart=(canvas,points,series,unit,hover=-1)=>{const [w,h]=syncNodeCanvasSize(canvas),c=canvas.getContext('2d'),L=Math.max(56,Math.min(72,Math.round(w*.055))),R=18,T=18,B=54,pw=w-L-R,ph=h-T-B;c.clearRect(0,0,w,h);const max=Math.max(1,...series.flatMap(s=>s.values)),themeLight=document.documentElement.dataset.theme==='light';c.font='12px sans-serif';c.fillStyle=themeLight?'#52687a':'#9fb0c3';c.strokeStyle=themeLight?'#c7d4df':'#243547';c.lineWidth=1;for(let i=0;i<=4;i++){const y=T+ph*i/4;c.beginPath();c.moveTo(L,y);c.lineTo(w-R,y);c.stroke();c.fillText((max*(4-i)/4).toFixed(unit==='%'?0:unit==='users'?0:1),8,y+4)}const count=points.length,tx=i=>L+(count<2?0:i*pw/(count-1)),ty=v=>T+ph-(Number(v)||0)*ph/max;c.strokeStyle=themeLight?'#8aa0b0':'#7e91a5';c.beginPath();c.moveTo(L,T+ph);c.lineTo(w-R,T+ph);c.stroke();const spanMs=count>1?Math.max(0,(Number(points[count-1]?.time||0)-Number(points[0]?.time||0))*1000):0;const ticks=Math.min(w>=1000?7:5,count);for(let n=0;n<ticks;n++){const i=Math.round(n*(count-1)/Math.max(1,ticks-1)),x=tx(i),d=new Date(Number(points[i]?.time||0)*1000),labels=formatDashboardAxisTime(d,spanMs);c.fillStyle=themeLight?'#52687a':'#9fb0c3';labels.forEach((label,row)=>c.fillText(label,Math.max(L,x-(label.length>8?28:18)),h-12-(labels.length-1-row)*15))}series.forEach(s=>{if(!s.values.length)return;c.beginPath();s.values.forEach((v,i)=>i?c.lineTo(tx(i),ty(v)):c.moveTo(tx(i),ty(v)));c.lineTo(tx(count-1),T+ph);c.lineTo(tx(0),T+ph);c.closePath();const g=c.createLinearGradient(0,T,0,T+ph);g.addColorStop(0,s.fill);g.addColorStop(1,'rgba(30,45,61,.04)');c.fillStyle=g;c.fill();c.beginPath();s.values.forEach((v,i)=>i?c.lineTo(tx(i),ty(v)):c.moveTo(tx(i),ty(v)));c.strokeStyle=s.color;c.lineWidth=2;c.stroke()});if(hover>=0&&points[hover]){const x=tx(hover);c.setLineDash([4,4]);c.strokeStyle='#b7c5d3';c.beginPath();c.moveTo(x,T);c.lineTo(x,T+ph);c.stroke();c.setLineDash([]);const bw=250,bh=30+series.length*24,bx=Math.min(w-R-bw,Math.max(L,x-bw/2)),by=T+10;c.fillStyle='rgba(238,242,246,.96)';c.fillRect(bx,by,bw,bh);c.fillStyle='#516273';c.fillText(formatDashboardTooltipTime(new Date(Number(points[hover].time)*1000)),bx+10,by+19);series.forEach((s,j)=>{c.fillStyle=s.color;c.beginPath();c.arc(bx+14,by+39+j*23,5,0,Math.PI*2);c.fill();c.fillStyle='#526273';c.fillText(s.name+': '+s.values[hover].toFixed(unit==='%'?1:unit==='users'?0:unit==='c'?1:2)+(unit==='%'?'%':unit==='users'?'':unit==='c'?' °C':unit==='w'?' W':' Mb/s'),bx+27,by+43+j*23)})}};let sharedZoomStart=0,sharedZoomEnd=Infinity,sharedZoomRedraw=[];const bindHistory=(canvas,points,series,unit)=>{if(!canvas)return;let hover=-1,dragX=null,currentX=null,skipClick=false;canvas.title='Drag to zoom · double-click to reset';const bounds=()=>[Math.max(0,sharedZoomStart),Math.min(Math.max(0,points.length-1),sharedZoomEnd)];const local=()=>{const [start,end]=bounds();return {p:points.slice(start,end+1),s:series.map(item=>({...item,values:item.values.slice(start,end+1)}))}};const redraw=()=>{const view=local();historyChart(canvas,view.p,view.s,unit,hover);if(dragX!==null&&currentX!==null){const c=canvas.getContext('2d'),left=Math.max(62,Math.min(dragX,currentX)),right=Math.min(canvas.width-16,Math.max(dragX,currentX));c.fillStyle='rgba(79,143,232,.20)';c.fillRect(left,18,Math.max(1,right-left),canvas.height-60);c.strokeStyle='#79aef1';c.strokeRect(left,18,Math.max(1,right-left),canvas.height-60)}};const xOf=e=>{const r=canvas.getBoundingClientRect();return Math.max(62,Math.min(canvas.width-16,(e.clientX-r.left)*canvas.width/r.width))};const indexOf=x=>{const [start,end]=bounds();return Math.max(0,Math.min(end-start,Math.round((x-62)*Math.max(0,end-start)/(canvas.width-78))))};canvas.onmousedown=e=>{if(e.button!==0)return;dragX=currentX=xOf(e);hover=-1;redraw()};canvas.onmousemove=e=>{const x=xOf(e);if(dragX!==null){currentX=x;redraw();return}hover=indexOf(x);redraw()};canvas.onmouseup=e=>{if(dragX===null)return;currentX=xOf(e);const dragged=Math.abs(currentX-dragX)>=8;if(dragged){const [start,end]=bounds();if(end>start){const a=indexOf(Math.min(dragX,currentX)),b=indexOf(Math.max(dragX,currentX));sharedZoomStart=start+a;sharedZoomEnd=start+b}}dragX=currentX=null;hover=-1;skipClick=dragged;sharedZoomRedraw.forEach(draw=>draw())};canvas.onclick=e=>{if(skipClick){skipClick=false;return}const [start,end]=bounds();if(end<=start)return;const center=start+indexOf(xOf(e)),size=end-start+1,nextSize=Math.max(2,Math.min(size-1,Math.ceil(size*0.10)));let nextStart=Math.max(0,center-Math.floor(nextSize/2)),nextEnd=Math.min(points.length-1,nextStart+nextSize-1);nextStart=Math.max(0,nextEnd-nextSize+1);sharedZoomStart=nextStart;sharedZoomEnd=nextEnd;hover=-1;sharedZoomRedraw.forEach(draw=>draw())};canvas.onmouseleave=()=>{if(dragX===null){hover=-1;redraw()}};canvas.ondblclick=()=>{sharedZoomStart=0;sharedZoomEnd=Infinity;dragX=currentX=null;hover=-1;sharedZoomRedraw.forEach(draw=>draw())};sharedZoomRedraw.push(redraw);redraw()};const historySpan=document.querySelector('[data-node-metrics-span]');/* STREAMFORGE_NODE_DASHBOARD_LIVE_CHARTS_V1281: values beside the legends, a loading note, the newest chart point from the 3s status refresh (no extra request) and a quiet history re-read once per sample interval, paused while hidden, zoomed or under the pointer. */const nodeCanvases=[...document.querySelectorAll('canvas[data-node-metric-chart]')];const chartMessage=text=>nodeCanvases.forEach(canvas=>{const [w,h]=syncNodeCanvasSize(canvas),c=canvas.getContext('2d');c.clearRect(0,0,w,h);c.font='13px sans-serif';c.fillStyle='#9fb0c3';c.textAlign='center';c.fillText(text,w/2,h/2);c.textAlign='start'});const formatLegendBits=v=>{const bits=Math.max(0,Number(v)||0);if(bits>=1e9)return (bits/1e9).toFixed(2)+' Gb/s';if(bits>=1e6)return (bits/1e6).toFixed(2)+' Mb/s';if(bits>=1e3)return (bits/1e3).toFixed(0)+' kb/s';return Math.round(bits)+' b/s'};const pct=v=>(Number(v)||0).toFixed(1)+'%';const setLegend=(key,value,live=false)=>{const n=document.querySelector('[data-node-legend-value="'+key+'"]');if(!n||(!live&&n.dataset.live==='1'))return;n.textContent=value;if(live)n.dataset.live='1'};const fillLegends=p=>{const last=p[p.length-1];if(!last)return;setLegend('cpu',pct(last.cpu));setLegend('memory',pct(last.memory));setLegend('input',formatLegendBits(last.download_bps));setLegend('output',formatLegendBits(last.upload_bps));setLegend('users',String(Math.max(0,Number(last.online_users)||0)));setLegend('total-channels',String(Math.max(0,Number(last.total_channels)||0)));setLegend('online-channels',String(Math.max(0,Number(last.online_channels)||0)));const gpu=[...p].reverse().find(x=>Boolean(x.gpu_available));if(gpu){setLegend('gpu-usage',pct(gpu.gpu_usage));setLegend('gpu-encoder',pct(gpu.gpu_encoder));setLegend('gpu-vram',pct(gpu.gpu_memory));setLegend('gpu-temp',(Number(gpu.gpu_temp_c)||0).toFixed(0)+'°C')}};let historyPoints=[],historyHours=0,liveTail=null,refreshTimer=0,pointerInside=false,loadSeq=0;const render=p=>{sharedZoomRedraw=[];/* STREAMFORGE_NODE_REAL_CPU_HISTORY_V1148 */const rp=p.filter(x=>Number(x.cpu_metric_version||0)>=2);bindHistory(document.querySelector('[data-node-metric-chart="resources"]'),rp,[{name:'CPU Usage',values:rp.map(x=>Number(x.cpu||0)),color:'#4f8fe8',fill:'rgba(79,143,232,.38)'},{name:'Memory Usage',values:rp.map(x=>Number(x.memory||0)),color:'#51c2d6',fill:'rgba(81,194,214,.32)'}],'%');bindHistory(document.querySelector('[data-node-metric-chart="network"]'),p,[{name:'Input',values:p.map(x=>Number(x.download_bps||0)/1e6),color:'#4f8fe8',fill:'rgba(79,143,232,.38)'},{name:'Output',values:p.map(x=>Number(x.upload_bps||0)/1e6),color:'#51c2d6',fill:'rgba(81,194,214,.32)'}],'mbps');bindHistory(document.querySelector('[data-node-metric-chart="users"]'),p,[{name:'Online users',values:p.map(x=>Number(x.online_users||0)),color:'#a786e8',fill:'rgba(167,134,232,.35)'}],'users');bindHistory(document.querySelector('[data-node-metric-chart="channels"]'),p,[{name:'Total channels',values:p.map(x=>Number(x.total_channels||0)),color:'#f0b44d',fill:'rgba(240,180,77,.30)'},{name:'Online channels',values:p.map(x=>Number(x.online_channels||0)),color:'#35c49a',fill:'rgba(53,196,154,.30)'}],'users');const gp=p.filter(x=>Boolean(x.gpu_available));bindHistory(document.querySelector('[data-node-metric-chart="gpu-util"]'),gp,[{name:'GPU Usage',values:gp.map(x=>Number(x.gpu_usage||0)),color:'#4f8fe8',fill:'rgba(79,143,232,.34)'},{name:'Encoder',values:gp.map(x=>Number(x.gpu_encoder||0)),color:'#35c49a',fill:'rgba(53,196,154,.26)'},{name:'VRAM',values:gp.map(x=>Number(x.gpu_memory||0)),color:'#a786e8',fill:'rgba(167,134,232,.25)'}],'%');bindHistory(document.querySelector('[data-node-metric-chart="gpu-temp"]'),gp,[{name:'Temperature',values:gp.map(x=>Number(x.gpu_temp_c||0)),color:'#f0b44d',fill:'rgba(240,180,77,.26)'}],'c')};const view=()=>liveTail&&historyPoints.length?historyPoints.concat([liveTail]):historyPoints;const zoomed=()=>sharedZoomStart>0||sharedZoomEnd!==Infinity;const sampleSeconds=p=>{const t=p.slice(-21).map(x=>Number(x.time)||0).filter(Boolean),d=[];for(let i=1;i<t.length;i++)if(t[i]>t[i-1])d.push(t[i]-t[i-1]);d.sort((a,b)=>a-b);return d.length?d[Math.floor(d.length/2)]:60};const scheduleRefresh=()=>{clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>loadHistory(historyHours,true),Math.max(15,Math.min(1800,sampleSeconds(historyPoints)))*1000)};const loadHistory=(hours=0,silent=false)=>{if(silent&&(document.hidden||zoomed()||pointerInside)){scheduleRefresh();return Promise.resolve()}if(!silent)chartMessage('Loading…');historyHours=hours;const seq=++loadSeq;return fetch('/panel/metrics-history.json'+(hours?'?span_hours='+hours:''),{credentials:'same-origin'}).then(r=>{if(!r.ok)throw new Error(String(r.status));return r.json()}).then(data=>{if(seq!==loadSeq)return;const p=data.points||[];historyPoints=p;liveTail=null;fillLegends(p);if(!silent){sharedZoomStart=0;sharedZoomEnd=Infinity}if(historySpan&&!historySpan.dataset.ready){historySpan.value=String(data.default_span_hours||24);historySpan.dataset.ready='1'}render(view());if(!p.length)chartMessage('No history yet');scheduleRefresh()}).catch(()=>{if(seq!==loadSeq)return;if(!silent)chartMessage('Could not load history');scheduleRefresh()})};window.streamforgeNodeLiveCharts=d=>{const m=d.metrics||{},gpu=m.gpu||{},down=Number(m.network_download_mbps||0)*1e6,up=Number(m.network_upload_mbps||0)*1e6;setLegend('cpu',pct(m.cpu_percent),true);setLegend('memory',pct(m.memory_percent),true);setLegend('input',formatLegendBits(down),true);setLegend('output',formatLegendBits(up),true);setLegend('users',String(Math.max(0,Number(d.online_users)||0)),true);const last=historyPoints[historyPoints.length-1];if(!last)return;liveTail={...last,time:Math.floor(Date.now()/1000),cpu:Number(m.cpu_percent)||0,cpu_metric_version:2,memory:Number(m.memory_percent)||0,download_bps:down,upload_bps:up,online_users:Math.max(0,Number(d.online_users)||0),gpu_available:Boolean(gpu.available)};if(gpu.available){liveTail.gpu_usage=Number(gpu.usage_percent)||0;liveTail.gpu_encoder=Number(gpu.encoder_percent)||0;liveTail.gpu_memory=Number(gpu.memory_percent)||0;liveTail.gpu_temp_c=Number(gpu.temperature_c)||0}if(!pointerInside&&!document.hidden)render(view())};nodeCanvases.forEach(canvas=>{canvas.addEventListener('mouseenter',()=>{pointerInside=true});canvas.addEventListener('mouseleave',()=>{pointerInside=false})});historySpan?.addEventListener('change',()=>loadHistory(Number(historySpan.value)||24));let nodeResizeTimer=0;const resizeNodeCharts=()=>{clearTimeout(nodeResizeTimer);nodeResizeTimer=setTimeout(()=>sharedZoomRedraw.forEach(draw=>draw()),80)};if('ResizeObserver' in window){const ro=new ResizeObserver(resizeNodeCharts);document.querySelectorAll('canvas[data-node-metric-chart]').forEach(canvas=>ro.observe(canvas));}else{window.addEventListener('resize',resizeNodeCharts);}loadHistory();
@@ -9825,8 +9827,259 @@ def authorized(x_node_token: str | None = Header(default=None)) -> None:
         raise HTTPException(401, "Invalid node token")
 
 
+"""STREAMFORGE_NODE_WORKER_STATS_V1435: per-Gunicorn-worker load counters (node copy).
+
+Standalone copy of Main's app/worker_stats.py, shipped inside node_agent/app.py
+(the agent is a single self-contained module). Same contract: two in-process
+integers bumped around every request by ``WorkerStatsMiddleware``, a 2 s
+heartbeat per worker in the shared stats dir, ``worker_stats_aggregate()``
+classifies files and tracks the peak concurrent-busy count. Names carry the
+``worker_stats_``/``WORKER_STATS_``/``_ws_`` prefixes to avoid collisions in
+this 12k-line module.
+
+Design: docs/superpowers/specs/2026-12-26-workers-card-design.md
+"""
+
+import json
+import os
+import sys
+import threading
+import time
+from pathlib import Path
+from typing import Any, Optional
+
+# STREAMFORGE_NODE_WORKER_STATS_V1435
+WORKER_STATS_DIR = Path(os.environ.get("STREAMFORGE_WORKER_STATS_DIR")
+                 or "/var/lib/streamforge/worker-stats")
+WORKER_STATS_ALIVE_WINDOW = 10.0
+WORKER_STATS_CLEANUP_WINDOW = 60.0
+WORKER_STATS_TICK = 2.0
+WORKER_STATS_PEAK_FILENAME = "peak.json"
+
+_ws_lock = threading.Lock()
+_ws_active = 0
+_ws_total = 0
+_ws_aggregate: Optional[dict] = None
+_ws_stop = threading.Event()
+_ws_thread: Optional[threading.Thread] = None
+
+
+def worker_stats_parse_pool(argv) -> tuple:
+    """Read --bind/--workers from a forked Gunicorn worker's argv.
+
+    Returns (pool, expected); either may be None when unparsable, in which
+    case the card shows alive-only counts for that pool.
+    """
+    pool = None
+    expected = None
+    args = list(argv or [])
+    for i, arg in enumerate(args):
+        if arg == "--bind" and i + 1 < len(args):
+            pool = args[i + 1]
+        elif str(arg).startswith("--bind="):
+            pool = str(arg).split("=", 1)[1] or None
+        elif arg == "--workers" and i + 1 < len(args):
+            try:
+                expected = int(args[i + 1])
+            except (TypeError, ValueError):
+                expected = None
+        elif str(arg).startswith("--workers="):
+            try:
+                expected = int(str(arg).split("=", 1)[1])
+            except (TypeError, ValueError):
+                expected = None
+    return pool, expected
+
+
+def worker_stats_counters() -> tuple:
+    with _ws_lock:
+        return _ws_active, _ws_total
+
+
+def worker_stats_atomic_write(path: Path, payload: dict) -> None:
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(payload), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def worker_stats_read_peak(stats_dir: Path) -> dict:
+    try:
+        raw = json.loads((stats_dir / WORKER_STATS_PEAK_FILENAME).read_text(encoding="utf-8"))
+        pools = {str(k): int(v) for k, v in dict(raw.get("pools") or {}).items()}
+        return {"totals": int(raw.get("totals") or 0), "pools": pools}
+    except Exception:
+        return {"totals": 0, "pools": {}}
+
+
+def worker_stats_aggregate(now: Optional[float] = None,
+              stats_dir: Optional[Path] = None) -> dict:
+    """Classify heartbeat files and refresh the peak high-water mark.
+
+    alive = heartbeat within 10 s (busy = active > 0, idle = 0);
+    stale = 10-60 s (worker died/restarting, counted separately);
+    files >= 60 s are crash leftovers and get deleted. ``peak.json`` holds
+    the maximum CONCURRENT fresh-busy workers seen since start (per pool and
+    totals); a rare read-modify-write race may undercount by one sample —
+    acceptable for an indicator.
+    """
+    now = time.time() if now is None else float(now)
+    stats_dir = Path(stats_dir) if stats_dir is not None else WORKER_STATS_DIR
+    workers = []
+    try:
+        entries = list(stats_dir.glob("*.json"))
+    except OSError:
+        entries = []
+    for path in entries:
+        if path.name == WORKER_STATS_PEAK_FILENAME:
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            updated_at = float(data.get("updated_at") or path.stat().st_mtime)
+        except (OSError, ValueError):
+            continue
+        age = now - updated_at
+        if age >= WORKER_STATS_CLEANUP_WINDOW:
+            try:
+                path.unlink()
+            except OSError:
+                pass
+            continue
+        active = int(data.get("active") or 0)
+        state = "stale" if age >= WORKER_STATS_ALIVE_WINDOW else (
+            "busy" if active > 0 else "idle")
+        raw_expected = str(data.get("expected") if data.get("expected") is not None else "")
+        workers.append({
+            "pid": int(data.get("pid") or 0),
+            "pool": str(data.get("pool") or ""),
+            "expected": int(raw_expected) if raw_expected.isdigit() else None,
+            "active": active,
+            "total": int(data.get("total") or 0),
+            "state": state,
+        })
+
+    pools_map = {}
+    for w in workers:
+        entry = pools_map.setdefault(w["pool"], {
+            "pool": w["pool"], "expected": None,
+            "alive": 0, "busy": 0, "idle": 0, "stale": 0,
+        })
+        if w["expected"] is not None:
+            entry["expected"] = w["expected"]
+        if w["state"] == "stale":
+            entry["stale"] += 1
+        else:
+            entry["alive"] += 1
+            entry[w["state"]] += 1
+    pools = sorted(pools_map.values(), key=lambda item: item["pool"])
+    totals = {
+        "expected": sum(int(p["expected"] or 0) for p in pools),
+        "alive": sum(p["alive"] for p in pools),
+        "busy": sum(p["busy"] for p in pools),
+        "idle": sum(p["idle"] for p in pools),
+        "stale": sum(p["stale"] for p in pools),
+    }
+
+    peak = worker_stats_read_peak(stats_dir)
+    changed = False
+    if totals["busy"] > peak["totals"]:
+        peak["totals"] = totals["busy"]
+        changed = True
+    for p in pools:
+        p["peak"] = int(peak["pools"].get(p["pool"], 0))
+        if p["busy"] > p["peak"]:
+            p["peak"] = p["busy"]
+            peak["pools"][p["pool"]] = p["busy"]
+            changed = True
+    if changed:
+        try:
+            worker_stats_atomic_write(stats_dir / WORKER_STATS_PEAK_FILENAME, peak)
+        except OSError:
+            pass
+    totals["peak_busy"] = int(peak["totals"])
+    workers.sort(key=lambda w: (-w["active"], w["pid"]))
+    return {"pools": pools, "totals": totals, "workers": workers,
+            "captured_at": now}
+
+
+def worker_stats_self_payload(now: float, pool, expected) -> dict:
+    active, total = worker_stats_counters()
+    return {"pid": os.getpid(), "pool": pool or "", "expected": expected,
+            "active": active, "total": total, "updated_at": round(now, 3)}
+
+
+def worker_stats_loop() -> None:
+    global _ws_aggregate
+    pool, expected = worker_stats_parse_pool(sys.argv)
+    try:
+        WORKER_STATS_DIR.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        # Unwritable stats dir (dev box, restricted install): disable
+        # silently; dashboards render "starting…" instead of zeros.
+        return
+    own_path = WORKER_STATS_DIR / f"{os.getpid()}.json"
+    while not _ws_stop.is_set():
+        now = time.time()
+        try:
+            worker_stats_atomic_write(own_path, worker_stats_self_payload(now, pool, expected))
+        except OSError:
+            pass
+        try:
+            computed = worker_stats_aggregate(now=now, stats_dir=WORKER_STATS_DIR)
+        except Exception:
+            computed = None
+        if computed is not None:
+            with _ws_lock:
+                _ws_aggregate = computed
+        _ws_stop.wait(WORKER_STATS_TICK)
+
+
+def worker_stats_start() -> None:
+    global _ws_thread
+    if _ws_thread is not None and _ws_thread.is_alive():
+        return
+    _ws_stop.clear()
+    _ws_thread = threading.Thread(target=worker_stats_loop, name="streamforge-worker-stats",
+                               daemon=True)
+    _ws_thread.start()
+
+
+def worker_stats_stop() -> None:
+    _ws_stop.set()
+
+
+def worker_stats_snapshot() -> Optional[dict]:
+    """Deep copy of the cached aggregate; None until the first tick."""
+    with _ws_lock:
+        if _ws_aggregate is None:
+            return None
+        return json.loads(json.dumps(_ws_aggregate))
+
+
+class WorkerStatsMiddleware:
+    """STREAMFORGE_NODE_WORKER_STATS_V1435: two integer ops per request."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        global _ws_active, _ws_total
+        with _ws_lock:
+            _ws_active += 1
+            _ws_total += 1
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            with _ws_lock:
+                _ws_active -= 1
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    # STREAMFORGE_NODE_WORKER_STATS_V1435
+    worker_stats_start()
     HLS_ROOT.mkdir(parents=True, exist_ok=True)
     CHANNEL_LOGO_ROOT.mkdir(parents=True, exist_ok=True)
     NODE_LOGO_ROOT.mkdir(parents=True, exist_ok=True)
@@ -9897,6 +10150,8 @@ async def lifespan(_app: FastAPI):
                 scope="settings", level="warning",
             )
     yield
+    # STREAMFORGE_NODE_WORKER_STATS_V1435
+    worker_stats_stop()
     update_handoff = bool(NODE_MODE == "control" and _NODE_UPDATE_RESTART_ARMED.is_set())
     if NODE_MODE == "control":
         _node_gpu_metrics.stop()
@@ -9989,6 +10244,8 @@ async def enforce_node_forced_password_change(request: Request, call_next):
     return await call_next(request)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "HEAD", "OPTIONS"], allow_headers=["*"])
 app.add_middleware(NodeSecurityHeadersMiddleware)
+# STREAMFORGE_NODE_WORKER_STATS_V1435
+app.add_middleware(WorkerStatsMiddleware)
 
 
 @app.get("/.well-known/acme-challenge/{token}", include_in_schema=False)
@@ -12016,6 +12273,18 @@ def _node_channel_delivery_status(config: ChannelConfig, status: dict[str, Any])
     return "down"
 
 
+def _node_compact_public_gateway() -> dict:
+    """STREAMFORGE_NODE_WORKERS_STATUS_V1435: cheap gateway summary for the
+    dashboard card (subset of manager.public_gateway_status())."""
+    try:
+        state = manager.public_gateway_status()
+        return {"ready": bool(state.get("ready")), "mode": str(state.get("mode") or ""),
+                "error": str(state.get("error") or ""),
+                "workers": int(state.get("workers") or 0)}
+    except Exception:
+        return {}
+
+
 @app.get("/panel/status.json")
 def node_panel_status(request: Request):
     require_node_panel_user(request, "channels.view")
@@ -12061,6 +12330,9 @@ def node_panel_status(request: Request):
         "active_connections": int(manager.total_active_connections()),
         "total_max_connections": int(manager.total_max_connections),
         "metrics": manager.metrics(),
+        # STREAMFORGE_NODE_WORKERS_STATUS_V1435
+        "workers": worker_stats_snapshot(),
+        "public_gateway": _node_compact_public_gateway(),
         "channels": channels,
     }
 

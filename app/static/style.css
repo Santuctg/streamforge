@@ -4036,3 +4036,17 @@ body .sf-help-bubble.sf-help-bubble.sf-help-below::after{
     border-color:transparent!important;
   }
 }
+
+/* STREAMFORGE_MAIN_WORKERS_CARD_CSS_V1435 */
+.workers-resource-card .workers-pool-list{display:block;white-space:normal;line-height:1.5}
+.workers-resource-card .workers-details{margin-top:8px}
+.workers-resource-card .workers-details summary{cursor:pointer;font-size:12px;color:#8a97a8}
+.workers-table-wrap{max-height:220px;overflow:auto;margin-top:6px}
+.workers-table{width:100%;border-collapse:collapse;font-size:12px}
+.workers-table th,.workers-table td{text-align:left;padding:4px 6px;border-bottom:1px solid rgba(128,144,160,.18)}
+.workers-table .sf-ws-busy{color:#74dfaf}
+.workers-table .sf-ws-idle{color:#8a97a8}
+.workers-table .sf-ws-stale{color:#f0b44d}
+.sf-ws-bar{display:inline-block;width:64px;height:6px;background:rgba(128,144,160,.25);border-radius:3px;overflow:hidden;vertical-align:middle}
+.sf-ws-bar i{display:block;height:100%;background:#4f8fe8}
+[data-workers-card][data-state="loading"] .workers-details{display:none}
