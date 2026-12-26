@@ -207,3 +207,66 @@ class MetricsHistory:
             return rows
         step = max(1, (len(rows) + max_points - 1) // max_points)
         return rows[::step][-max_points:]
+
+
+# STREAMFORGE_MAIN_WORKER_HISTORY_V1436:
+# The System metrics Workers chart keeps its own Approach-A history file so
+# worker load survives restarts without touching the CPU/network sampler.
+# Rows carry only what the chart draws: totals + per-pool counts.
+def worker_history_row(snapshot: dict[str, Any]) -> dict[str, Any]:
+    totals = snapshot.get("totals") or {}
+    pools = []
+    for pool in sorted(snapshot.get("pools") or [], key=lambda item: str(item.get("pool") or "")):
+        pools.append({
+            "pool": str(pool.get("pool") or ""),
+            "expected": int(pool.get("expected") or 0),
+            "alive": int(pool.get("alive") or 0),
+            "busy": int(pool.get("busy") or 0),
+            "idle": int(pool.get("idle") or 0),
+        })
+    return {
+        "totals": {
+            "expected": int(totals.get("expected") or 0),
+            "alive": int(totals.get("alive") or 0),
+            "busy": int(totals.get("busy") or 0),
+            "idle": int(totals.get("idle") or 0),
+            "stale": int(totals.get("stale") or 0),
+            "peak_busy": int(totals.get("peak_busy") or 0),
+        },
+        "pools": pools,
+    }
+
+
+class WorkerHistory(MetricsHistory):
+    """STREAMFORGE_MAIN_WORKER_HISTORY_V1436: worker busy/alive chart history.
+
+    Shares MetricsHistory's JSONL read/prune machinery (row-shape agnostic)
+    but replaces the system row builder with the worker aggregate.
+    """
+
+    def __init__(self, path: Path, snapshot: "Callable[[], dict[str, Any] | None]",
+                 retention_days: Callable[[], int], sample_interval: Callable[[], int]) -> None:
+        super().__init__(path, snapshot, lambda: 0, retention_days, sample_interval, lambda: {})
+
+    def sample_once(self) -> bool:
+        snapshot = self.snapshot()
+        if not snapshot:
+            return False
+        row = {"time": int(time.time()), "workers": worker_history_row(snapshot)}
+        with self.path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(row, separators=(",", ":")) + "\n")
+        return True
+
+    def _run(self) -> None:
+        next_prune = 0.0
+        while not self._stop.is_set():
+            try:
+                self.sample_once()
+                if time.time() >= next_prune:
+                    self.prune()
+                    next_prune = time.time() + 3600
+            except Exception:
+                pass
+            interval = float(max(5, min(3600, int(self.sample_interval() or 60))))
+            if self._stop.wait(interval):
+                break

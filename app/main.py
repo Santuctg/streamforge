@@ -60,7 +60,7 @@ from .stream_info import probe_stream
 from .system_metrics import available_network_interfaces, system_metrics
 from .worker_stats import WorkerStatsMiddleware
 from . import worker_stats
-from .metrics_history import MetricsHistory
+from .metrics_history import MetricsHistory, WorkerHistory
 from .backup_manager import load_targets as load_backup_targets, add_target as add_backup_target, delete_target as delete_backup_target, run_target as run_backup_target, run_due_targets as run_due_backup_targets, google_drive_status as backup_google_drive_status, test_google_drive_connection as test_backup_google_drive_connection, save_google_oauth_credentials, load_google_oauth_credentials, save_google_drive_token, test_destination as test_backup_destination, update_target as update_backup_target, list_local_backup_archives, resolve_local_backup_archive, list_target_backup_archives, fetch_target_backup_archive, delete_target_backup_archive, local_backup_settings, save_local_backup_settings, run_local_backup, backup_encryption_enabled, save_backup_encryption_passphrase, clear_backup_encryption_passphrase, prepare_restore_archive
 from .ssh_installer import SSHInstallError, install_node_over_ssh, uninstall_node_over_ssh, run_node_admin_command_over_ssh
 from .viewer_tracking import viewer_tracker
@@ -2984,6 +2984,14 @@ metrics_history = MetricsHistory(
     _metrics_channel_counts,
 )
 
+# STREAMFORGE_MAIN_WORKER_HISTORY_V1436: Workers chart history (Approach A).
+worker_history = WorkerHistory(
+    Path("/var/lib/streamforge/worker-history.jsonl"),
+    worker_stats.snapshot,
+    _metrics_retention_days,
+    _metrics_sample_interval_seconds,
+)
+
 
 def _backup_scheduler_loop() -> None:
     while True:
@@ -5351,12 +5359,14 @@ async def lifespan(_app: FastAPI):
     system_metrics.start()
     threading.Thread(target=_resync_restored_logo_assets, daemon=True).start()
     metrics_history.start()
+    worker_history.start()
     threading.Thread(target=_main_client_session_history_observer_loop, name="streamforge-client-session-history", daemon=True).start()
     threading.Thread(target=_backup_scheduler_loop, name="streamforge-backup-scheduler", daemon=True).start()
     notification_worker.start()
     yield
     notification_worker.stop()
     metrics_history.stop()
+    worker_history.stop()
     system_metrics.stop()
     # STREAMFORGE_MAIN_WORKER_STATS_V1435
     worker_stats.stop()
@@ -6082,6 +6092,7 @@ def system_branding_save(
     viewer_tracker.ttl_seconds = viewer_ttl_seconds
     system_metrics.set_network_interfaces(selected_interfaces)
     metrics_history.prune()
+    worker_history.prune()
 
     # STREAMFORGE_VIEWER_TTL_NODE_SYNC_V2254:
     # Push the viewer-session timeout + hover-link preference to every enabled Remote Node.
@@ -7202,6 +7213,20 @@ def metrics_history_json(request: Request, span_hours: int = 0, db: Session = De
     # The history file is chronological; scan backwards only through the
     # requested window and downsample there instead of parsing all retention.
     points = metrics_history.read_since(cutoff, max_points=1440)
+    return {"retention_days": retention_days, "default_span_hours": default_hours, "span_hours": selected_hours, "points": points}
+
+
+# STREAMFORGE_MAIN_WORKER_HISTORY_V1436: Workers chart history (Approach A),
+# same span/retention rules as the CPU history endpoint above.
+@app.get("/workers-history.json", dependencies=[Depends(permission_required("system_metrics.view"))])
+def workers_history_json(request: Request, span_hours: int = 0, db: Session = Depends(get_db)):
+    if not current_admin(request, db):
+        raise HTTPException(401)
+    retention_days = _metrics_retention_days()
+    default_hours = max(1, min(retention_days * 24, app_setting_int(db, METRICS_DEFAULT_SPAN_HOURS_KEY, 24)))
+    selected_hours = max(1, min(retention_days * 24, int(span_hours or default_hours)))
+    cutoff = int(time.time()) - selected_hours * 3600
+    points = worker_history.read_since(cutoff, max_points=1440)
     return {"retention_days": retention_days, "default_span_hours": default_hours, "span_hours": selected_hours, "points": points}
 
 
