@@ -156,6 +156,7 @@ def main():
         # --- 5. warn-once on write failure ---------------------------------
         if callable(sample):
             with tempfile.TemporaryDirectory(prefix="sf-v1436-warn-") as tmp:
+                holder["value"] = SNAP
                 ns["WORKER_HISTORY_FILE"] = Path(tmp)  # directory: append -> OSError
                 ns["_worker_history_warned"] = False
                 manager = ns["manager"]

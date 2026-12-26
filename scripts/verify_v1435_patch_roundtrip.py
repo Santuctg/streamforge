@@ -156,7 +156,7 @@ for marker in (
 assert "urllib.parse.quote(str(item_stream_id), safe='')/" not in node_app
 import hashlib
 node_digest = hashlib.sha1((ROOT / "node_agent" / "app.py").read_bytes()).hexdigest()
-assert node_digest == "dd885e124ccfdc4eb7ecb15bf9c2c8d8d9f00ad8", node_digest
+assert node_digest == "3209d2fadedfdba16d437590a10a7bd43d5f6fd2", node_digest
 
 # --- v13.17 GitHub rate-limit contract carried unchanged -------------------
 helper = (ROOT / "scripts" / "main_system_control.py").read_text(encoding="utf-8")

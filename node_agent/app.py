@@ -124,6 +124,9 @@ PLAYBACK_KEYS_FILE = Path(os.getenv("STREAMFORGE_NODE_PLAYBACK_KEYS_FILE", "/var
 CHANNEL_LOGO_ROOT = Path(os.getenv("STREAMFORGE_NODE_CHANNEL_LOGO_ROOT", "/var/lib/streamforge-node/channel-logos"))
 NODE_LOGO_ROOT = Path(os.getenv("STREAMFORGE_NODE_LOGO_ROOT", "/opt/streamforge-node/logo"))
 METRICS_HISTORY_FILE = Path(os.getenv("STREAMFORGE_NODE_METRICS_HISTORY_FILE", "/var/lib/streamforge-node/metrics-history.jsonl"))
+# STREAMFORGE_NODE_WORKER_HISTORY_V1436: Approach-A history for the Dashboard
+# Workers chart; rows mirror Main's worker_history_row byte for byte.
+WORKER_HISTORY_FILE = Path(os.getenv("STREAMFORGE_NODE_WORKER_HISTORY_FILE", "/var/lib/streamforge-node/worker-history.jsonl"))
 OPERATIONS_SETTINGS_FILE = Path(os.getenv("STREAMFORGE_NODE_OPERATIONS_SETTINGS_FILE", "/var/lib/streamforge-node/operations-settings.json"))
 NODE_FAVICON_ROOT = Path(os.getenv("STREAMFORGE_NODE_FAVICON_ROOT", "/var/lib/streamforge-node/favicon"))
 WEBPLAYER_DOWNLOAD_FILE = Path(os.getenv("STREAMFORGE_NODE_WEBPLAYER_DOWNLOAD_FILE", "/var/lib/streamforge-node/webplayer-downloads/managed-download.bin"))
@@ -9746,6 +9749,91 @@ def _node_metrics_history_loop() -> None:
             pass
 
 
+# STREAMFORGE_NODE_WORKER_HISTORY_V1436:
+# Approach-A worker history beside the metrics-history loop. A write failure
+# logs exactly once instead of failing silently (v14.35 stats-dir bug class).
+_worker_history_warned = False
+
+
+def _node_worker_history_row(snapshot: dict) -> dict:
+    totals = snapshot.get("totals") or {}
+    pools = []
+    for pool in sorted(snapshot.get("pools") or [], key=lambda item: str(item.get("pool") or "")):
+        pools.append({
+            "pool": str(pool.get("pool") or ""),
+            "expected": int(pool.get("expected") or 0),
+            "alive": int(pool.get("alive") or 0),
+            "busy": int(pool.get("busy") or 0),
+            "idle": int(pool.get("idle") or 0),
+        })
+    return {
+        "totals": {
+            "expected": int(totals.get("expected") or 0),
+            "alive": int(totals.get("alive") or 0),
+            "busy": int(totals.get("busy") or 0),
+            "idle": int(totals.get("idle") or 0),
+            "stale": int(totals.get("stale") or 0),
+            "peak_busy": int(totals.get("peak_busy") or 0),
+        },
+        "pools": pools,
+    }
+
+
+def _node_worker_history_rows(max_points: int = 1_000_000) -> list:
+    try:
+        rows = [json.loads(line) for line in WORKER_HISTORY_FILE.read_text(encoding="utf-8").splitlines() if line.strip()]
+    except (OSError, ValueError, TypeError):
+        rows = []
+    if len(rows) <= max_points:
+        return rows
+    step = max(1, (len(rows) + max_points - 1) // max_points)
+    return rows[::step][-max_points:]
+
+
+def _node_worker_history_sample() -> bool:
+    global _worker_history_warned
+    snapshot = worker_stats_snapshot()
+    if not snapshot:
+        return False
+    row = {"time": int(time.time()), "workers": _node_worker_history_row(snapshot)}
+    try:
+        WORKER_HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with WORKER_HISTORY_FILE.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(row, separators=(",", ":")) + "\n")
+    except OSError as exc:
+        if not _worker_history_warned:
+            _worker_history_warned = True
+            manager.log("Worker history write failed", scope="system",
+                        level="warning", details=str(exc))
+        return False
+    return True
+
+
+def _node_worker_history_prune() -> None:
+    days = max(1, min(3650, int(_node_operations_settings().get("metrics_retention_days") or 30)))
+    cutoff = int(time.time()) - days * 86400
+    try:
+        rows = [json.loads(line) for line in WORKER_HISTORY_FILE.read_text(encoding="utf-8").splitlines() if line.strip()]
+    except (OSError, ValueError, TypeError):
+        return
+    rows = [item for item in rows if int(item.get("time") or 0) >= cutoff]
+    temporary = WORKER_HISTORY_FILE.with_suffix(".tmp")
+    temporary.write_text("".join(json.dumps(item, separators=(",", ":")) + "\n" for item in rows), encoding="utf-8")
+    temporary.replace(WORKER_HISTORY_FILE)
+
+
+def _node_worker_history_loop() -> None:
+    next_prune = 0.0
+    while True:
+        time.sleep(max(5, min(3600, int(_node_operations_settings().get("metrics_sample_interval_seconds") or 60))))
+        try:
+            _node_worker_history_sample()
+            if time.time() >= next_prune:
+                _node_worker_history_prune()
+                next_prune = time.time() + 3600
+        except Exception:
+            pass
+
 
 # STREAMFORGE_NODE_PERIODIC_MAIN_HEARTBEAT_LOOP_V1139:
 # panel_connected() historically doubled as the heartbeat sender but was only
@@ -10127,6 +10215,8 @@ async def lifespan(_app: FastAPI):
         # STREAMFORGE_NODE_GPU_BACKGROUND_START_V1069
         _node_gpu_metrics.start()
         threading.Thread(target=_node_metrics_history_loop, name="streamforge-node-metrics-history", daemon=True).start()
+        # STREAMFORGE_NODE_WORKER_HISTORY_V1436: Workers chart sampler.
+        threading.Thread(target=_node_worker_history_loop, name="streamforge-node-worker-history", daemon=True).start()
         if not NODE_DEDICATED_CHANNEL_SUPERVISOR:
             threading.Thread(target=manager.watch_desired_channels, name="streamforge-node-channel-watchdog", daemon=True).start()
         threading.Thread(target=manager.watch_access_reconcile_requests, name="streamforge-node-access-reconcile", daemon=True).start()
@@ -12822,6 +12912,22 @@ def node_panel_metrics_history(request: Request, span_hours: int = 0):
     selected_hours = max(1, min(days * 24, int(span_hours or default_hours)))
     cutoff = int(time.time()) - selected_hours * 3600
     points = [item for item in _node_metrics_rows(1_000_000) if int(item.get("time") or 0) >= cutoff]
+    if len(points) > 1440:
+        step = max(1, (len(points) + 1439) // 1440)
+        points = points[::step][-1440:]
+    return {"retention_days": days, "default_span_hours": default_hours, "span_hours": selected_hours, "points": points}
+
+
+# STREAMFORGE_NODE_WORKER_HISTORY_V1436: Dashboard Workers chart history
+# (Approach A), same span rules as the Node CPU history above.
+@app.get("/panel/workers-history.json")
+def node_panel_workers_history(request: Request, span_hours: int = 0):
+    require_node_panel_user(request, "channels.view")
+    days = max(1, min(3650, int(_node_operations_settings().get("metrics_retention_days") or 30)))
+    default_hours = max(1, min(days * 24, int(_node_operations_settings().get("metrics_default_span_hours") or 24)))
+    selected_hours = max(1, min(days * 24, int(span_hours or default_hours)))
+    cutoff = int(time.time()) - selected_hours * 3600
+    points = [item for item in _node_worker_history_rows() if int(item.get("time") or 0) >= cutoff]
     if len(points) > 1440:
         step = max(1, (len(points) + 1439) // 1440)
         points = points[::step][-1440:]
