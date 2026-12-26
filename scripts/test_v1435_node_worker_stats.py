@@ -73,6 +73,13 @@ def main():
     check("middleware registered", "app.add_middleware(WorkerStatsMiddleware" in source)
     check("stats loop started in lifespan", "worker_stats_start()" in source)
     check("status.json serves workers", '"workers": worker_stats_snapshot()' in source)
+    # The Node service runs as User=streamforge-node and cannot create
+    # /var/lib/streamforge/... — a wrong default makes mkdir raise OSError,
+    # the loop silently returns and status.json serves workers:null forever.
+    check("stats dir default is the Node state dir",
+          '"/var/lib/streamforge-node/worker-stats"' in source
+          and 'or "/var/lib/streamforge/worker-stats"' not in source,
+          "WORKER_STATS_DIR default must be /var/lib/streamforge-node/worker-stats")
 
     ns = extract_stats_block()
     if ns is None:

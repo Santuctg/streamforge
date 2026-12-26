@@ -112,7 +112,7 @@ for marker in (
     "13.01|13.02|13.03|13.04|13.05|13.06|13.07|13.08|13.09|13.10|13.11|13.12|13.13|13.14|13.15|13.16|13.17|13.18|13.19|13.20|13.21|13.22|13.23|13.24|13.25|13.26|13.27|13.28|13.29|13.30|13.31|13.32|13.33|13.34|13.35|13.36|13.37|13.38|13.39|13.40|13.41|13.42|13.43|13.44|13.45|13.46|13.47|13.48|13.49|13.50|13.51|13.52|13.53|13.54|13.55|13.56|13.57|13.58|13.59|13.60|13.61|13.62|13.63|13.64|13.65|13.66|13.67|13.68|13.69|13.70|13.71|13.72|13.73|13.74|13.75|13.76|13.77|13.78|13.79|13.80|13.81|13.82|13.83|13.84|13.85|13.86|13.87|13.88|13.89|13.90|13.91|13.92|13.93|13.94|13.95|13.96|13.97|13.98|13.99|14.00|14.01|14.02|14.03|14.04|14.05|14.06|14.07|14.08|14.09|14.10|14.11|14.12|14.13|14.14|14.15|14.16|14.17|14.18|14.19|14.20|14.21|14.22|14.23|14.24|14.25|14.26|14.27|14.28|14.29|14.30|14.31|14.32|14.33|14.34|14.35)",
     'OLD_NODE_BLOB="962166b491fb0b81e2575fa7a49c1f00a11573bc"',
     'LEGACY_NODE_BLOB="748cd4319e0e6b101f83efddf1b0b670964b0f42"',
-    'NEW_NODE_BLOB="61fd16f9e50aa6af854bfda805c6d4c6dc890d61"',
+    'NEW_NODE_BLOB="dd885e124ccfdc4eb7ecb15bf9c2c8d8d9f00ad8"',
     # The v14.32 Node Agent blob must stay accepted as an installed blob.
     'de0daba501c17bf476d09f42a2fac73f269d513e',
     # The v14.33 Node Agent blob must stay accepted as an installed blob.
@@ -447,7 +447,8 @@ assert "STREAMFORGE_MAIN_GITHUB_RATE_LIMIT_V1317" in main
 helper = (PACKAGE / "scripts/main_system_control.py").read_text(encoding="utf-8")
 for marker in ("STREAMFORGE_MAIN_GITHUB_API_TOKEN_V1317", "STREAMFORGE_MAIN_TAG_SCOPED_RELEASE_PLAN_V1317"):
     assert marker in helper, marker
-assert 'NEW_NODE_BLOB="61fd16f9e50aa6af854bfda805c6d4c6dc890d61"' in text
+assert 'NEW_NODE_BLOB="dd885e124ccfdc4eb7ecb15bf9c2c8d8d9f00ad8"' in text
+assert '|"61fd16f9e50aa6af854bfda805c6d4c6dc890d61"' in text  # v14.35 pre-node-dir-fix blob stays an accepted installed blob
 assert '|"9b9adc19d613b9264ac08b0e81cd871c2a7a8cea"' in text  # v14.34 blob stays an accepted installed blob
 assert "STREAMFORGE_COLLAPSED_FOOTER_DEVICE_INDEPENDENT_CENTER" in style
 assert "STREAMFORGE_THEME_COLOR_TOKENS_V1349" in style

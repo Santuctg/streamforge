@@ -9849,8 +9849,10 @@ from pathlib import Path
 from typing import Any, Optional
 
 # STREAMFORGE_NODE_WORKER_STATS_V1435
+# The Node service runs as User=streamforge-node: the heartbeat dir must live
+# under the Node state root it owns, never /var/lib/streamforge (Main's).
 WORKER_STATS_DIR = Path(os.environ.get("STREAMFORGE_WORKER_STATS_DIR")
-                 or "/var/lib/streamforge/worker-stats")
+                 or "/var/lib/streamforge-node/worker-stats")
 WORKER_STATS_ALIVE_WINDOW = 10.0
 WORKER_STATS_CLEANUP_WINDOW = 60.0
 WORKER_STATS_TICK = 2.0
