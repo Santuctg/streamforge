@@ -72,7 +72,7 @@ def main():
                   row["pools"][0])
         check("no per-worker list", "workers" not in row)
         check("no captured_at", "captured_at" not in row)
-        check("row keys", set(row) == {"totals", "pools"}, set(row))
+        check("row keys", set(row) == {"totals", "pools", "rows"}, set(row))
         empty = builder({})
         check("empty snapshot totals zero",
               bool(empty.get("totals")) and
