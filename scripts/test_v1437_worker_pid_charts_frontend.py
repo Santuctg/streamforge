@@ -38,6 +38,13 @@ def run(args):
     return subprocess.run(args, cwd=ROOT, capture_output=True, text=True)
 
 
+def extract_js_line(text, prefix):
+    for line in text.splitlines():
+        if line.strip().startswith(prefix):
+            return line.strip()
+    return ""
+
+
 PID_FN_BEGIN = "/* STREAMFORGE_MAIN_WORKER_PID_CHARTS_V1437:fn:begin */"
 PID_FN_END = "/* STREAMFORGE_MAIN_WORKER_PID_CHARTS_V1437:fn:end */"
 
@@ -61,6 +68,34 @@ A(cap1.length===1&&cap1[0].pid===4243,'cap 1 keeps last-sample pid, got '+JSON.s
 A(buildPidSeries([],12).length===0,'empty points');
 A(buildPidSeries([{time:1,workers:{pools:[]}}],12).length===0,'old row without rows -> empty');
 A(buildPidSeries([{time:1,workers:{pools:[{pool:'127.0.0.1:8810'}],rows:[[7,0,5]]}}],0).length===1,'bad maxPids falls back to cap 12');
+console.log('OK');
+"""
+
+HOVER_HARNESS = r"""
+const A=(c,m)=>{if(!c){console.error('FAIL: '+m);process.exit(1)}};
+let texts=[];
+const mkCtx=()=>({clearRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},fillRect(){},setLineDash(){},measureText(){return {width:60}},fillText(t){texts.push(String(t))}});
+const mkEl=(tag)=>{const el={tagName:String(tag).toUpperCase(),className:'',textContent:'',dataset:{},children:[],width:0,height:0,listeners:{},appendChild(c){this.children.push(c);return c},append(...cs){cs.forEach(c=>this.children.push(c))}};if(tag==='canvas'){el.getContext=()=>mkCtx();el.getBoundingClientRect=()=>({left:0,top:0,width:320,height:140});el.addEventListener=(ev,fn)=>{el.listeners[ev]=fn};}return el};
+const grid={dataset:{},children:[],set innerHTML(v){this.children=[]},get innerHTML(){return ''},appendChild(c){this.children.push(c);return c}};
+const document={documentElement:{dataset:{theme:'dark'}},createElement:mkEl,querySelector:(sel)=>sel==='[data-worker-pid-grid]'||sel==='[data-node-worker-pid-grid]'?grid:null};
+const root={querySelector:(sel)=>sel==='[data-worker-pid-grid]'?grid:null};
+let workerPoints=[],workerFailed=false;
+const formatDashboardTooltipTime=d=>'T'+Math.floor(d.getTime()/1000);
+const pts=n=>Array.from({length:n},(_,i)=>({time:i+1,workers:{pools:[{pool:'127.0.0.1:8810'}],rows:[[4242,0,100+i]]}}));
+workerPoints=pts(3);
+renderPidCharts();
+const canvas=grid.children[0]&&grid.children[0].children.find(c=>c.tagName==='CANVAS');
+A(!!canvas&&typeof canvas.listeners.mousemove==='function','mousemove listener attached');
+workerPoints=pts(10);
+renderPidCharts();
+texts=[];
+canvas.listeners.mousemove({clientX:310});
+A(texts.indexOf('T10 · 109 active')>=0,'grow uses new length, tooltip(s) '+texts.join('|'));
+workerPoints=pts(2);
+renderPidCharts();
+texts=[];
+canvas.listeners.mousemove({clientX:310});
+A(texts.indexOf('T2 · 101 active')>=0,'shrink uses new length, tooltip(s) '+texts.join('|'));
 console.log('OK');
 """
 
@@ -154,6 +189,29 @@ def main():
     else:
         check("node harness buildPidSeries (markers present)",
               PID_FN_BEGIN in js and PID_FN_END in js, "fn markers missing")
+
+    # --- 4b. node harness: pid hover uses live series length --------------
+    if node_bin and PID_FN_BEGIN in js and PID_FN_END in js:
+        main_fn = js.split(PID_FN_BEGIN, 1)[1].split(PID_FN_END, 1)[0].strip()
+        node_src_text = (ROOT / "node_agent" / "app.py").read_text(encoding="utf-8")
+        for label, text, build_line in (
+            ("main", js, main_fn),
+            ("node", node_src_text, extract_js_line(node_src_text, "const buildPidSeries=")),
+        ):
+            parts = [
+                extract_js_line(text, "const pidCharts=[]"),
+                build_line,
+                extract_js_line(text, "const drawPidChart="),
+                extract_js_line(text, "const renderPidCharts="),
+            ]
+            if all(parts):
+                proc = subprocess.run([node_bin, "-e", "\n".join(parts) + HOVER_HARNESS],
+                                      cwd=ROOT, capture_output=True, text=True)
+                check(f"node harness pid hover point-count change ({label})",
+                      proc.returncode == 0, (proc.stdout + proc.stderr)[-600:])
+            else:
+                check(f"node harness pid hover point-count change ({label})", False,
+                      "pid chart function lines missing")
 
     # --- 5. Node panel html/CSS/JS ---------------------------------------
     source = (ROOT / "node_agent" / "app.py").read_text(encoding="utf-8")
