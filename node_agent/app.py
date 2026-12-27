@@ -9775,6 +9775,21 @@ def _node_worker_history_row(snapshot: dict) -> dict:
             "busy": int(pool.get("busy") or 0),
             "idle": int(pool.get("idle") or 0),
         })
+    # STREAMFORGE_NODE_WORKER_PID_CHARTS_V1437:
+    # Additive per-worker triples for the per-PID mini-charts:
+    # [pid, pool_index, active] — byte-for-byte mirror of Main's
+    # worker_history_row() (v14.36 parity convention): stale workers omitted,
+    # pool_index points into the sorted pools list above.
+    pool_rank = {pool["pool"]: i for i, pool in enumerate(pools)}
+    rows = []
+    for worker in snapshot.get("workers") or []:
+        if worker.get("state") == "stale":
+            continue
+        rows.append([
+            int(worker.get("pid") or 0),
+            pool_rank.get(str(worker.get("pool") or ""), 0),
+            int(worker.get("active") or 0),
+        ])
     return {
         "totals": {
             "expected": int(totals.get("expected") or 0),
@@ -9785,6 +9800,7 @@ def _node_worker_history_row(snapshot: dict) -> dict:
             "peak_busy": int(totals.get("peak_busy") or 0),
         },
         "pools": pools,
+        "rows": rows,
     }
 
 
