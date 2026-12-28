@@ -86,7 +86,7 @@ for marker in (
     "sms.maestro.com.bd",
     'OLD_NODE_BLOB="962166b491fb0b81e2575fa7a49c1f00a11573bc"',
     'LEGACY_NODE_BLOB="748cd4319e0e6b101f83efddf1b0b670964b0f42"',
-    'NEW_NODE_BLOB="77f8c1cfd4d1ab91d1e8a61ac34ab6c9b3338c04"',
+    'NEW_NODE_BLOB="dce1f1be9e4d841728376ed89b156946e9b5bd07"',
     MARKER,
 ):
     assert marker in updater, marker
@@ -156,7 +156,7 @@ for marker in (
 assert "urllib.parse.quote(str(item_stream_id), safe='')/" not in node_app
 import hashlib
 node_digest = hashlib.sha1((ROOT / "node_agent" / "app.py").read_bytes()).hexdigest()
-assert node_digest == "77f8c1cfd4d1ab91d1e8a61ac34ab6c9b3338c04", node_digest
+assert node_digest == "dce1f1be9e4d841728376ed89b156946e9b5bd07", node_digest
 
 # --- v13.17 GitHub rate-limit contract carried unchanged -------------------
 helper = (ROOT / "scripts" / "main_system_control.py").read_text(encoding="utf-8")
