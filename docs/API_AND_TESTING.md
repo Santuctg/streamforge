@@ -76,11 +76,14 @@ python3 -m venv .venv
 python3 -m pip install -r requirements.txt httpx   # httpx is needed by TestClient tests
 export PYTHONPATH=.
 
-# current release (14.38)
+# current release (14.39)
+python3 scripts/test_v1439_updater.py
+python3 scripts/verify_v1439_patch_roundtrip.py
 python3 scripts/test_v1438_updater.py
 python3 scripts/test_v1437_updater.py
 python3 scripts/test_v1437_worker_history.py
 python3 scripts/test_v1437_node_worker_history.py
+python3 scripts/test_v1439_pid_colors_overlay_frontend.py
 python3 scripts/test_v1438_worker_lines_frontend.py
 python3 scripts/verify_v1438_patch_roundtrip.py
 python3 scripts/verify_v1437_patch_roundtrip.py

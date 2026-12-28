@@ -1,3 +1,12 @@
+## 14.39 - 2026-12-29
+
+- **Workers chart: a distinct colour for every PID** — each worker PID now gets its own deterministic golden-angle colour (`pidColor(pid) = hsl((pid*137.508)%360, 65%, 58%)`, a pure function of the PID) on the System metrics Workers chart (Main) and the Node Dashboard Workers chart, replacing the pool-based palette that repeated colours across pools.
+- **No more 12-PID cap** — `buildPidSeries` keeps every PID seen in the span (uncapped), so the chart lines and the click-to-toggle legend show all workers (19+ in large pools) instead of the first 12.
+- **Floating all-rows tooltip on the Workers chart** — hovering floats an HTML overlay (`_sfTip`, card-relative and clamped) over the Workers canvas listing the header, Total busy/alive and **every PID row at that sample with no `... +N more` cap**; it hides on mouseleave and on empty data, and follows the light/dark theme. The other five metric charts keep the existing capped canvas tooltip unchanged.
+- **Carried from v14.38**: per-PID line gaps now pen-up at null values instead of dipping to the baseline (`a64bbe4`/`594a10d`).
+- Data/backend unchanged: history rows schema, sampler, endpoints, span selector and retention untouched.
+- Markers: `STREAMFORGE_MAIN_PID_COLORS_OVERLAY_V1439` (`app/static/dashboard.js`), `STREAMFORGE_NODE_PID_COLORS_OVERLAY_V1439` (`node_agent/app.py`). Updater `scripts/force_update_v1439.sh` gates on the new markers and pins the Node Agent blob `9c2fa21ce4561d992d336edc6c68f29bba930444` (accepting `dce1f1be9e4d841728376ed89b156946e9b5bd07` as the previous blob).
+
 ## 14.38 - 2026-12-28
 
 - **Workers chart: one chart with per-PID lines** — the System metrics Workers chart (Main) and the Node Dashboard Workers chart now draw one active-request line per worker PID (12-PID cap, pool-based palette, gap when a worker dies/goes stale) next to the Busy/Alive totals over the existing span selector, with a click-to-toggle series legend (`data-worker-series-legend` / `data-node-worker-series-legend`).
