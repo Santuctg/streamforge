@@ -86,7 +86,7 @@ for marker in (
     "sms.maestro.com.bd",
     'OLD_NODE_BLOB="962166b491fb0b81e2575fa7a49c1f00a11573bc"',
     'LEGACY_NODE_BLOB="748cd4319e0e6b101f83efddf1b0b670964b0f42"',
-    'NEW_NODE_BLOB="0bf37380e24f75ff9bad19e1dc820dd8c49288f9"',
+    'NEW_NODE_BLOB="b5b65504e5fe948864e6e490c5754cabf3d11c5f"',
     MARKER,
 ):
     assert marker in updater, marker
@@ -110,7 +110,7 @@ installation = (ROOT / "docs" / "INSTALLATION.md").read_text(encoding="utf-8")
 assert "VERSION=14.38\n" in installation
 
 api = (ROOT / "docs" / "API_AND_TESTING.md").read_text(encoding="utf-8")
-for name in ("test_v1437_updater.py", "test_v1437_worker_history.py", "test_v1437_node_worker_history.py", "test_v1438_worker_lines_frontend.py", "verify_v1437_patch_roundtrip.py", "test_v1436_updater.py", "test_v1436_worker_history.py", "test_v1436_node_worker_history.py", "test_v1436_worker_history_frontend.py", "verify_v1436_patch_roundtrip.py", "test_v1435_updater.py", "test_v1435_worker_stats.py", "test_v1435_node_worker_stats.py", "verify_v1435_patch_roundtrip.py", "test_v1434_updater.py", "verify_v1434_patch_roundtrip.py", "test_v1434_node_allowance_serial.py", "test_v1433_updater.py", "verify_v1433_patch_roundtrip.py", "test_v1433_node_local_main_order.py", "test_v1432_updater.py", "verify_v1432_patch_roundtrip.py", "test_v1432_expiry_input_size_fix.py", "test_v1431_updater.py", "verify_v1431_patch_roundtrip.py", "test_v1431_expiry_tz_fix.py", "test_v1430_updater.py", "verify_v1430_patch_roundtrip.py", "test_v1430_mobile_compact_fixes.py", "test_v1429_updater.py", "verify_v1429_patch_roundtrip.py", "test_v1429_node_channel_uptime_days.py", "test_v1428_node_audio_probe_nonblocking.py", "test_v1427_node_hls_audio_aac.py", "test_node_h_play_not_panel_nav.py", "test_v1425_node_supervisor_speed_fps.py", "test_v1424_node_channel_metrics_visible.py", "test_v1423_dashboard_controls_width.py", "test_v1421_node_main_actions_width.py", "test_v1419_node_local_channel_limit.py", "test_v1418_node_playlist_user_toggle.py", "verify_template_syntax.py", "test_v1318_help_buttons.py", "test_node_permission_audit.py", "test_password_policy_options.py", "test_route_handler_tails.py"):
+for name in ("test_v1437_updater.py", "test_v1437_worker_history.py", "test_v1437_node_worker_history.py", "test_v1438_worker_lines_frontend.py", "test_v1438_updater.py", "verify_v1438_patch_roundtrip.py", "verify_v1437_patch_roundtrip.py", "test_v1436_updater.py", "test_v1436_worker_history.py", "test_v1436_node_worker_history.py", "test_v1436_worker_history_frontend.py", "verify_v1436_patch_roundtrip.py", "test_v1435_updater.py", "test_v1435_worker_stats.py", "test_v1435_node_worker_stats.py", "verify_v1435_patch_roundtrip.py", "test_v1434_updater.py", "verify_v1434_patch_roundtrip.py", "test_v1434_node_allowance_serial.py", "test_v1433_updater.py", "verify_v1433_patch_roundtrip.py", "test_v1433_node_local_main_order.py", "test_v1432_updater.py", "verify_v1432_patch_roundtrip.py", "test_v1432_expiry_input_size_fix.py", "test_v1431_updater.py", "verify_v1431_patch_roundtrip.py", "test_v1431_expiry_tz_fix.py", "test_v1430_updater.py", "verify_v1430_patch_roundtrip.py", "test_v1430_mobile_compact_fixes.py", "test_v1429_updater.py", "verify_v1429_patch_roundtrip.py", "test_v1429_node_channel_uptime_days.py", "test_v1428_node_audio_probe_nonblocking.py", "test_v1427_node_hls_audio_aac.py", "test_node_h_play_not_panel_nav.py", "test_v1425_node_supervisor_speed_fps.py", "test_v1424_node_channel_metrics_visible.py", "test_v1423_dashboard_controls_width.py", "test_v1421_node_main_actions_width.py", "test_v1419_node_local_channel_limit.py", "test_v1418_node_playlist_user_toggle.py", "verify_template_syntax.py", "test_v1318_help_buttons.py", "test_node_permission_audit.py", "test_password_policy_options.py", "test_route_handler_tails.py"):
     assert name in api, name
 
 # --- v13.11 Notification Center contract still intact ----------------------
@@ -156,7 +156,7 @@ for marker in (
 assert "urllib.parse.quote(str(item_stream_id), safe='')/" not in node_app
 import hashlib
 node_digest = hashlib.sha1((ROOT / "node_agent" / "app.py").read_bytes()).hexdigest()
-assert node_digest == "0bf37380e24f75ff9bad19e1dc820dd8c49288f9", node_digest
+assert node_digest == "b5b65504e5fe948864e6e490c5754cabf3d11c5f", node_digest
 
 # --- v13.17 GitHub rate-limit contract carried unchanged -------------------
 helper = (ROOT / "scripts" / "main_system_control.py").read_text(encoding="utf-8")
@@ -956,28 +956,26 @@ assert (ROOT / "scripts" / "test_v1436_worker_history.py").is_file()
 assert (ROOT / "scripts" / "test_v1436_node_worker_history.py").is_file()
 assert (ROOT / "scripts" / "test_v1436_worker_history_frontend.py").is_file()
 
-# --- v14.37 styled tables, full-width Workers chart, per-PID charts --------
-# The Workers card keeps a styled thin scrollbar, the System metrics Workers
-# chart goes full-width with one active-request mini-chart per gunicorn PID
-# below it (12-PID cap, gap on dead/stale), and the Node panel mirrors the
-# table + chart layout. History rows carry the additive "rows" triples; the
-# updater gates on the markers and all five contract tests must ship.
+# --- v14.37 styled tables, full-width Workers chart ------------------------
+# The Workers card keeps a styled thin scrollbar and the Node panel mirrors
+# the table + chart layout; history rows carry the additive "rows" triples.
+# The v14.37 per-PID mini-chart grid was deleted by v14.38 (replaced by the
+# per-PID lines), so the chart/legend/grid contracts are asserted in the
+# v14.38 block below; this section keeps only the v14.37-specific markers:
+# the PID_CHARTS history marker, the table-scroll CSS, the data-worker-history
+# container, the Node table marker, the updater gate and the three v14.37
+# contract tests.
 metrics_history_v1437 = (ROOT / "app" / "metrics_history.py").read_text(encoding="utf-8")
 assert "STREAMFORGE_MAIN_WORKER_PID_CHARTS_V1437" in metrics_history_v1437
 style_v1437 = (ROOT / "app" / "static" / "style.css").read_text(encoding="utf-8")
 assert "STREAMFORGE_MAIN_WORKERS_TABLE_SCROLL_V1437" in style_v1437
 dashboard_html_v1437 = (ROOT / "app" / "templates" / "dashboard.html").read_text(encoding="utf-8")
 assert "data-worker-history" in dashboard_html_v1437
-assert "data-worker-series-legend" in dashboard_html_v1437 and "data-worker-pid-grid" not in dashboard_html_v1437
-dashboard_js_v1437 = (ROOT / "app" / "static" / "dashboard.js").read_text(encoding="utf-8")
-assert "STREAMFORGE_MAIN_WORKER_PID_LINES_V1438" in dashboard_js_v1437
-assert "STREAMFORGE_NODE_WORKER_PID_LINES_V1438" in node_app
 assert "STREAMFORGE_NODE_WORKERS_TABLE_V1437" in node_app
 assert "STREAMFORGE_V1437_WORKERS_UI_UPDATER" in updater
 assert (ROOT / "scripts" / "test_v1437_updater.py").is_file()
 assert (ROOT / "scripts" / "test_v1437_worker_history.py").is_file()
 assert (ROOT / "scripts" / "test_v1437_node_worker_history.py").is_file()
-assert (ROOT / "scripts" / "test_v1438_worker_lines_frontend.py").is_file()
 
 # --- v14.38 workers chart per-PID lines + legend toggle + tooltip guard ---
 # One Workers chart per surface draws every active worker PID as its own line
