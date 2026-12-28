@@ -1,3 +1,9 @@
+## 14.40 - 2026-12-29
+
+- **Player fullscreen fixed in Firefox** — the fullscreen reset rules mixed `:fullscreen` with the WebKit-only `:-webkit-full-screen` in one selector list, and Firefox (which lacks that pseudo-class) drops the whole list: the fullscreen stage kept its 20px border-radius and the inline 68vh..82vh video box, so the video sat letterboxed with black bands on both the Main player page and the Node player while Chrome/Safari were fine. Each list is now split into independent `:fullscreen` and `:-webkit-full-screen` rules (`app/templates/player.html`, `node_agent/app.py`).
+- **Carried from v14.39 (node overlay anchor fix)** — the Node dashboard's all-rows workers overlay anchored at the Workers *status* card (a sibling of the metrics section) instead of the chart article, so `closest()` returned null and the Node silently fell back to the capped canvas tooltip with `… +N more`; it now anchors at `[data-node-worker-history]`.
+- Markers: `STREAMFORGE_MAIN_PLAYER_FULLSCREEN_SPLIT_V1440` (`app/templates/player.html`), `STREAMFORGE_NODE_PLAYER_FULLSCREEN_SPLIT_V1440` (`node_agent/app.py`). Updater `scripts/force_update_v1440.sh` gates on the new markers and pins the Node Agent blob `72ec6ec6b186bde4720de7b21863bfaac5c61d32` (accepting `8fc2e788c94f50293a2b0505da74ce3e05deb1f1` as the previous blob).
+
 ## 14.39 - 2026-12-29
 
 - **Workers chart: a distinct colour for every PID** — each worker PID now gets its own deterministic golden-angle colour (`pidColor(pid) = hsl((pid*137.508)%360, 65%, 58%)`, a pure function of the PID) on the System metrics Workers chart (Main) and the Node Dashboard Workers chart, replacing the pool-based palette that repeated colours across pools.

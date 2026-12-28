@@ -17987,6 +17987,7 @@ a{{text-decoration:none}}
 .sf-vol::-moz-range-track{{height:9px;background:transparent;border:none}}
 .sf-toast{{position:absolute;top:16px;left:50%;transform:translateX(-50%) translateY(-8px);background:rgba(255,92,122,.95);color:#fff;font-size:13px;font-weight:700;padding:8px 16px;border-radius:999px;opacity:0;transition:.2s;pointer-events:none;z-index:5}}
 .sf-toast.show{{opacity:1;transform:translateX(-50%)}}
+/* STREAMFORGE_NODE_PLAYER_FULLSCREEN_SPLIT_V1440 */
 /* fullscreen: the stage is the fullscreened element, so let the video fill it instead of keeping
    the inline 16/9 box (68vh..82vh) with letterboxing. Split rules: Firefox lacks
    :-webkit-full-screen and drops a whole selector list with an unsupported pseudo-class. */
