@@ -78,9 +78,13 @@
               padding:8px 16px;border-radius:999px;opacity:0;transition:.2s;pointer-events:none;z-index:5}
     .sf-toast.show{opacity:1;transform:translateX(-50%)}
     /* fullscreen: the stage is the fullscreened element, so let the video fill it
-       instead of keeping the inline 16/9 box (68vh..82vh) with letterboxing */
-    .watch-frame:fullscreen,.watch-frame:-webkit-full-screen{border:0;border-radius:0}
-    .watch-frame:fullscreen video,.watch-frame:-webkit-full-screen video{min-height:0;max-height:none;height:100%;width:100%}
+       instead of keeping the inline 16/9 box (68vh..82vh) with letterboxing.
+       Split rules: Firefox lacks :-webkit-full-screen and drops a whole
+       selector list that contains an unsupported pseudo-class. */
+    .watch-frame:fullscreen{border:0;border-radius:0}
+    .watch-frame:-webkit-full-screen{border:0;border-radius:0}
+    .watch-frame:fullscreen video{min-height:0;max-height:none;height:100%;width:100%}
+    .watch-frame:-webkit-full-screen video{min-height:0;max-height:none;height:100%;width:100%}
     .now-card{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:14px;padding:16px 18px;border-radius:18px;background:linear-gradient(180deg,rgba(10,16,24,.98),rgba(6,11,18,.98));border:1px solid rgba(120,152,190,.14)}
     .now-meta{display:flex;align-items:center;gap:14px;min-width:0}
     .now-logo,.now-logo-fallback{width:52px;height:52px;border-radius:16px;background:var(--sf-bg-0a111b);border:1px solid rgba(120,152,190,.16);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:0 0 52px}
