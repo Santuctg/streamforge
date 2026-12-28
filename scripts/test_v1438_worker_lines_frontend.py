@@ -143,6 +143,120 @@ console.log('OK');
 """
 
 
+def extract_chart_source(text, decl):
+    """Extract formatDashboardAxisTime..sync helpers + the chart fn via brace scan."""
+    start = text.find("const formatDashboardAxisTime=")
+    d = text.find(decl, start) if start >= 0 else -1
+    body = text.find("=>{", d) if d >= 0 else -1
+    if body < 0:
+        return ""
+    depth, quote, esc, end = 0, None, False, -1
+    for p in range(body + 2, len(text)):
+        ch = text[p]
+        if quote:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == quote:
+                quote = None
+            continue
+        if ch in "`'\"":
+            quote = ch
+            continue
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                end = p
+                break
+    if end < 0:
+        return ""
+    return text[start:end + 1]
+
+
+# Empirical draw harness: run the shipped chart fn with a stub canvas/context
+# that records moveTo/lineTo per path, against values [2,3,null,null,1], and
+# assert a null gap breaks the stroke (pen-up) instead of dipping to baseline.
+DRAW_HARNESS = r"""
+const A=(c,m)=>{if(!c){console.error('FAIL: '+m);process.exit(1)}};
+const paths={strokes:[],fills:[]};
+let cur=null;
+const ctx={font:'',fillStyle:'',strokeStyle:'',lineWidth:1,
+  clearRect(){},fillRect(){},strokeRect(){},fillText(){},arc(){},setLineDash(){},
+  createLinearGradient(){return {addColorStop(){}}},
+  beginPath(){cur=[]},
+  moveTo(x,y){cur.push(['m',x,y])},
+  lineTo(x,y){cur.push(['l',x,y])},
+  closePath(){},
+  stroke(){paths.strokes.push(cur);cur=[]},
+  fill(){paths.fills.push(cur);cur=[]}};
+const canvas={width:0,height:0,getBoundingClientRect:()=>({width:720,height:300}),getContext:()=>ctx};
+const document={documentElement:{dataset:{theme:'dark'}}};
+const values=[2,3,null,null,1];
+const points=values.map((v,i)=>({time:i+1}));
+FN_NAME(canvas,points,[{name:'PID 1',values,color:'#4f8fe8',fill:'rgba(0,0,0,0)'}],'users');
+const w=720,h=300,L=Math.max(56,Math.min(72,Math.round(w*.055))),R=18,T=18,B=54,pw=w-L-R,ph=h-T-B;
+const count=values.length;
+const max=Math.max(1,...values);
+const tx=i=>L+(count<2?0:i*pw/(count-1)),ty=v=>T+ph-(Number(v)||0)*ph/max;
+const baseline=T+ph;
+const allOps=[].concat(...paths.strokes,...paths.fills);
+for(const i of [2,3]){
+  const x=tx(i);
+  const dip=allOps.some(o=>o[0]==='l'&&Math.abs(o[1]-x)<1e-6&&Math.abs(o[2]-baseline)<1e-6);
+  A(!dip,'lineTo dips to baseline (value-0 y) at null index '+i);
+}
+const seriesStroke=paths.strokes.find(p=>p.some(o=>o[0]==='m'&&Math.abs(o[1]-tx(0))<1e-6&&Math.abs(o[2]-ty(values[0]))<1e-6));
+A(!!seriesStroke,'series stroke path located');
+const moves=seriesStroke.filter(o=>o[0]==='m');
+A(moves.length>=2,'stroke must break the line (pen-up) across the gap, moveTo count '+moves.length);
+A(Math.abs(moves[1][1]-tx(4))<1e-6&&Math.abs(moves[1][2]-ty(1))<1e-6,'pen-up must restart at first non-null after the gap');
+A(seriesStroke.some(o=>o[0]==='l'&&Math.abs(o[1]-tx(1))<1e-6&&Math.abs(o[2]-ty(3))<1e-6),'non-null run stays a continuous lineTo');
+A(paths.fills.length===1,'one fill() per series, got '+paths.fills.length);
+const fillDip=paths.fills.flat().some(o=>o[0]==='l'&&[2,3].some(i=>Math.abs(o[1]-tx(i))<1e-6&&Math.abs(o[2]-baseline)<1e-6));
+A(!fillDip,'fill must not reach the baseline across the gap');
+console.log('OK');
+"""
+
+
+def run_draw_harness(node_bin, label, text, decl, fn_name):
+    if not node_bin:
+        check(f"gap pen-up draw harness ({label})", False, "node not on PATH")
+        return
+    src = extract_chart_source(text, decl)
+    if not src or decl not in src:
+        check(f"gap pen-up draw harness ({label})", False,
+              f"could not extract {decl} source")
+        return
+    code = src + "\n" + DRAW_HARNESS.replace("FN_NAME", fn_name)
+    tmp_path = ""
+    try:
+        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False,
+                                         encoding="utf-8") as handle:
+            handle.write(code)
+            tmp_path = handle.name
+        proc = run([node_bin, tmp_path])
+        check(f"gap pen-up draw harness ({label})", proc.returncode == 0,
+              (proc.stdout + proc.stderr)[-800:])
+    finally:
+        if tmp_path:
+            os.unlink(tmp_path)
+
+
+def check_legend_render_view(label, text):
+    """Regression pin for the v14.38 preview bug: every legend toggle path
+    must re-render via render(view()), never a bare render()."""
+    for op in ("hiddenWorkers.add(", "hiddenWorkers.delete("):
+        hits = list(re.finditer(re.escape(op), text))
+        check(f"{label} {op} present", bool(hits), op)
+        for m in hits:
+            tail = text[m.end():m.end() + 160]
+            check(f"{label} {op} followed by render(view())",
+                  "render(view())" in tail, tail[:90])
+
+
 def run_fn_harness(node_bin, label, text, begin, end):
     if not node_bin:
         check(f"node harness worker lines ({label})", False, "node not on PATH")
@@ -305,6 +419,32 @@ def main():
     # --- 6. Fn-region node harness for both mirrors ----------------------
     run_fn_harness(node_bin, "main", js, MAIN_FN_BEGIN, MAIN_FN_END)
     run_fn_harness(node_bin, "node", source, NODE_FN_BEGIN, NODE_FN_END)
+
+    # --- 7. Gap pen-up rendering + legend render(view()) regression pins --
+    # Finding 1: a null PID value must break the line (pen-up), not draw a
+    # dip to the baseline. Run the shipped chart fn with a stub context.
+    run_draw_harness(node_bin, "main", js, "const chart=", "chart")
+    run_draw_harness(node_bin, "node", source, "const historyChart=",
+                     "historyChart")
+
+    # Finding 2: legend toggles must re-render via render(view()) — a bare
+    # render() was the worst preview bug (TypeError on legend click).
+    check_legend_render_view("main", js)
+    check_legend_render_view("node", source)
+    m = re.search(r"render\(\)", js)
+    check("main chart script has no bare render()", m is None,
+          m.group(0) if m else "")
+    # Node mirror: scope the negative to the dashboard chart script region
+    # (historyChart line through the script's closing tag) — the only bare
+    # render() elsewhere in app.py is the unrelated video-player function.
+    hidx = source.find("const historyChart=")
+    nstart = source.rfind("\n", 0, hidx) + 1 if hidx >= 0 else -1
+    nend = source.find("</script>", hidx) if hidx >= 0 else -1
+    nregion = source[nstart:nend] if 0 <= nstart < nend else ""
+    m = re.search(r"render\(\)", nregion)
+    check("node chart script region has no bare render()",
+          bool(nregion) and m is None,
+          (m.group(0) if m else "region not found"))
 
     if failures:
         print(f"FAIL: v14.38 worker lines frontend — {len(failures)} failure(s)")
