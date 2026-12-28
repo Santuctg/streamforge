@@ -209,7 +209,7 @@ const mkCtx=()=>({font:'',fillStyle:'',strokeStyle:'',lineWidth:1,
 const mkCanvas=ds=>{const ctx=mkCtx(),card=mkCard();
   return {width:0,height:0,offsetLeft:0,offsetTop:0,dataset:ds,
     getBoundingClientRect:()=>({width:720,height:300}),
-    getContext:()=>ctx,closest:()=>card}};
+    getContext:()=>ctx,closest:sel=>sel===CARD_SEL?card:null}};
 const points=[1,2,3,4,5].map(t=>({time:t}));
 const series=[];
 for(let i=0;i<19;i++)series.push({name:'PID '+(201+i)+' · public',
@@ -295,7 +295,7 @@ def extract_statement(text, decl):
 
 
 def run_overlay(node_bin, label, text, decl, msg_decl,
-                ds_workers, ds_resources, msg_call):
+                ds_workers, ds_resources, msg_call, card_sel):
     if not node_bin:
         check(f"overlay harness ({label})", False, "node not on PATH")
         return None
@@ -313,7 +313,8 @@ def run_overlay(node_bin, label, text, decl, msg_decl,
               .replace("FN_NAME", decl.rstrip("=").replace("const ", ""))
               .replace("DS_WORKERS", ds_workers)
               .replace("DS_RESOURCES", ds_resources)
-              .replace("MSG_CALL", msg_call))
+              .replace("MSG_CALL", msg_call)
+              .replace("CARD_SEL", card_sel))
     tmp_path = ""
     try:
         with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False,
@@ -345,9 +346,9 @@ def rows_complete(html):
 
 
 def check_overlay(node_bin, label, text, decl, msg_decl,
-                  ds_workers, ds_resources, msg_call):
+                  ds_workers, ds_resources, msg_call, card_sel):
     data = run_overlay(node_bin, label, text, decl, msg_decl,
-                       ds_workers, ds_resources, msg_call)
+                       ds_workers, ds_resources, msg_call, card_sel)
     if data is None:
         return
     w = data.get("w") or {}
@@ -398,11 +399,32 @@ def main():
     check_overlay(node_bin, "main", js, "const chart=",
                   "const workerMessage=",
                   "{metricChart:'workers'}", "{metricChart:'resources'}",
-                  "workerMessage('No history yet');")
+                  "workerMessage('No history yet');",
+                  "'.metrics-chart-card'")
     check_overlay(node_bin, "node", source, "const historyChart=",
                   "const chartMessage=",
                   "{nodeMetricChart:'workers'}", "{nodeMetricChart:'resources'}",
-                  "chartMessage('No history yet');")
+                  "chartMessage('No history yet');",
+                  "'[data-node-worker-history]'")
+
+    # --- 3b. both overlay helpers must anchor to the card that WRAPS the
+    # workers canvas (a wrong selector silently falls back to the capped
+    # canvas box — the live-node regression caught2026-12-29) -------------
+    for label, text, sel in (("main", js, ".metrics-chart-card"),
+                             ("node", source, "[data-node-worker-history]")):
+        for helper in ("const sfOverlayBox=", "const sfRenderOverlay="):
+            h = extract_statement(text, helper)
+            check(f"{label} {helper.rstrip('=')} anchors at {sel}",
+                  bool(h) and f"closest('{sel}')" in h,
+                  (h or "not extracted")[:160])
+    # The node workers status card is a DIFFERENT element (sibling); the
+    # chart helpers must not anchor there.
+    node_box = extract_statement(source, "const sfOverlayBox=") or ""
+    node_render = extract_statement(source, "const sfRenderOverlay=") or ""
+    check("node overlay helpers do not use [data-node-workers-card]",
+          "[data-node-workers-card]" not in node_box
+          and "[data-node-workers-card]" not in node_render,
+          "status-card selector leaked into chart helpers")
 
     # --- 4. mirror parity: opt-in token + pidColor + _sfTip cache ----------
     for label, text, token in (
