@@ -1,3 +1,10 @@
+## 14.38 - 2026-12-28
+
+- **Workers chart: one chart with per-PID lines** — the System metrics Workers chart (Main) and the Node Dashboard Workers chart now draw one active-request line per worker PID (12-PID cap, pool-based palette, gap when a worker dies/goes stale) next to the Busy/Alive totals over the existing span selector, with a click-to-toggle series legend (`data-worker-series-legend` / `data-node-worker-series-legend`).
+- **Per-PID mini-grid removed, tooltip hardened** — the v14.37 mini-chart grid is gone (`data-worker-pid-grid` / `data-node-worker-pid-grid` removed); the shared chart tooltip is null-safe and capped at 10 rows.
+- Data/backend unchanged: history keeps the v14.37 additive `"rows": [[pid, pool_index, active], ...]` field (`app/metrics_history.py`, `node_agent/app.py`); sampler, endpoints, span selector and retention unchanged.
+- Markers: `STREAMFORGE_MAIN_WORKER_PID_LINES_V1438` (`app/static/dashboard.js`, `app/static/style.css`), `STREAMFORGE_NODE_WORKER_PID_LINES_V1438` (`node_agent/app.py`). Updater `scripts/force_update_v1438.sh` gates on the new markers and pins the Node Agent blob `fcb290decc52938c64278687cd7aadc3f3d72efa` (accepting `7e792b53bb010540455b645ace78c0a0d5af04f9` as previous); contract tests `scripts/test_v1438_worker_lines_frontend.py`, `scripts/test_v1438_updater.py`, `scripts/verify_v1438_patch_roundtrip.py`.
+
 ## 14.37 - 2026-12-27
 
 - **Workers UI pass**: styled thin scrollbar (6 px dark thumb, WebKit + Firefox) on the per-worker load tables, the same `Per-worker load` table added to the Node panel Workers card (rendered from the existing `status.json` workers list — no new request), the System metrics Workers chart moved full-width on Main and Node, and one active-request mini-chart per gunicorn PID (12-PID cap, last-sample survivors first, line gaps when a worker dies/goes stale, no drag-zoom — mini-charts always draw the selected span) below it.
