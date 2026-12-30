@@ -1,3 +1,8 @@
+## 14.41 - 2026-12-31
+
+- **Node Client log opens in a blink** — `_node_fold_playback_session_rows` ran on every Node-panel Client log load *and* every `/api/v1/logs` query (Main's remote-node log view) over the full ring buffer (`NODE_EVENT_LOG_MAX=100000`) with two quadratic steps: O(V²) full-dict `item not in playback_rows` equality and an O(P×V) binding scan that re-ran `json.loads` + three regexes per pair. Measured: 1k rows 1.1s, 5k 26.6s, 10k 108–141s — a busy node reached minutes, and Main's 8-second remote timeout expired with "Could not read node logs". The fold now uses a predicate split, a per-row meta precompute (kept in lockstep when `_duration_*` keys attach) and a per-user candidate bucket in visible order — **byte-identical output** (four characterization fixtures pin the previous behavior), ~940× faster at 10k rows (140.9s → 0.15s).
+- Marker: `STREAMFORGE_NODE_CLIENT_LOG_FOLD_FAST_V1441` (`node_agent/app.py`). Updater `scripts/force_update_v1441.sh` gates on the new marker and pins the Node Agent blob `7a69a5ff56f8c875b96371392086261c8e47c0ef` (accepting `72ec6ec6b186bde4720de7b21863bfaac5c61d32` as the previous blob).
+
 ## 14.40 - 2026-12-29
 
 - **Player fullscreen fixed in Firefox** — the fullscreen reset rules mixed `:fullscreen` with the WebKit-only `:-webkit-full-screen` in one selector list, and Firefox (which lacks that pseudo-class) drops the whole list: the fullscreen stage kept its 20px border-radius and the inline 68vh..82vh video box, so the video sat letterboxed with black bands on both the Main player page and the Node player while Chrome/Safari were fine. Each list is now split into independent `:fullscreen` and `:-webkit-full-screen` rules (`app/templates/player.html`, `node_agent/app.py`).
