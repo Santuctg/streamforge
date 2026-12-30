@@ -15435,16 +15435,41 @@ def _node_fold_playback_session_rows(items: list[dict[str, Any]]) -> list[dict[s
     SID is the only session ID shown/stored for new Client-log rows.  If a
     client reuses that SID later, first_seen epoch remains the internal
     historical generation key so an old row cannot inherit a new live age.
+
+    STREAMFORGE_NODE_CLIENT_LOG_FOLD_FAST_V1441: the fold runs over the full
+    ring buffer (up to NODE_EVENT_LOG_MAX rows) on every Client log page load
+    and every /api/v1/logs query.  The previous implementation was quadratic
+    (O(V^2) `item not in playback_rows` dict equality, then an O(P*V)
+    binding scan that re-ran json/regex helpers for every pair), so a busy
+    node reached minutes.  This version computes each helper value once per
+    row, splits by predicate in O(V), and scans only the same-user bucket in
+    visible order -- byte-identical output, linear-ish cost.
     """
     copied = [dict(item) for item in items]
-    playback_rows = [
-        item for item in copied
-        if str(item.get('scope') or '').strip().lower() == 'client'
-        and str(item.get('message') or '').strip().lower() == 'playback session started'
-    ]
-    visible = [item for item in copied if item not in playback_rows]
+
+    def is_playback(item: dict[str, Any]) -> bool:
+        return (
+            str(item.get('scope') or '').strip().lower() == 'client'
+            and str(item.get('message') or '').strip().lower() == 'playback session started'
+        )
+
+    playback_rows = [item for item in copied if is_playback(item)]
+    visible = [item for item in copied if not is_playback(item)]
     if not playback_rows:
         return visible
+
+    # Per-row helper cache.  The helpers are pure functions of the row, except
+    # that they prefer the _duration_* keys stage C/D attach; meta is updated
+    # in lockstep on every attachment so later reads match a fresh helper call.
+    meta: dict[int, dict[str, Any]] = {}
+    for item in copied:
+        meta[id(item)] = {
+            'sid': _node_client_log_session_id(item),
+            'gen': _node_client_log_generation_epoch(item),
+            'user': _node_client_log_identity_user(item).casefold(),
+            'ip': _node_client_log_identity_ip(item),
+            'event': _node_client_log_event_epoch(item),
+        }
 
     preferred_messages = {
         'xtream client login', 'client playlist requested', 'web player login',
@@ -15457,9 +15482,10 @@ def _node_fold_playback_session_rows(items: list[dict[str, Any]]) -> list[dict[s
     canonical_playback_rows: list[dict[str, Any]] = []
     reset_seconds = manager.client_session_reset_seconds()
     playback_last_by_sid: dict[str, float] = {}
-    for playback in sorted(playback_rows, key=_node_client_log_event_epoch):
-        playback_sid = _node_client_log_session_id(playback)
-        event_epoch = _node_client_log_event_epoch(playback)
+    for playback in sorted(playback_rows, key=lambda row: meta[id(row)]['event']):
+        pmeta = meta[id(playback)]
+        playback_sid = pmeta['sid']
+        event_epoch = pmeta['event']
         previous_event = playback_last_by_sid.get(playback_sid, 0.0) if playback_sid else 0.0
         if playback_sid and previous_event > 0 and event_epoch > 0 and event_epoch - previous_event <= reset_seconds:
             continue
@@ -15467,30 +15493,42 @@ def _node_fold_playback_session_rows(items: list[dict[str, Any]]) -> list[dict[s
             playback_last_by_sid[playback_sid] = event_epoch
         canonical_playback_rows.append(playback)
 
+    # Static candidate eligibility (scope/message checks never change), kept in
+    # visible order so the strict score< tie-break picks the same winner.
+    blocked_fragments = ('failed', 'denied', 'unavailable')
+    by_user: dict[str, list[dict[str, Any]]] = {}
+    all_eligible: list[dict[str, Any]] = []
+    for candidate in visible:
+        if str(candidate.get('scope') or '').strip().lower() != 'client':
+            continue
+        message = str(candidate.get('message') or '').strip().lower()
+        if message == 'playback session started' or any(f in message for f in blocked_fragments):
+            continue
+        all_eligible.append(candidate)
+        cuser = meta[id(candidate)]['user']
+        if cuser:
+            by_user.setdefault(cuser, []).append(candidate)
+
     for playback in canonical_playback_rows:
-        sid = _node_client_log_session_id(playback)
-        generation_first = _node_client_log_generation_epoch(playback)
-        playback_user = _node_client_log_identity_user(playback).casefold()
-        playback_ip = _node_client_log_identity_ip(playback)
-        playback_epoch = _node_client_log_event_epoch(playback)
+        pmeta = meta[id(playback)]
+        sid = pmeta['sid']
+        generation_first = pmeta['gen']
+        playback_user = pmeta['user']
+        playback_ip = pmeta['ip']
+        playback_epoch = pmeta['event']
+        # A playback row always carries a user in production; the all_eligible
+        # fallback mirrors the original "no user filter" branch exactly.
+        candidates = by_user.get(playback_user, []) if playback_user else all_eligible
         best: dict[str, Any] | None = None
         best_score: tuple[int, int, float] | None = None
-        for candidate in visible:
-            if str(candidate.get('scope') or '').strip().lower() != 'client':
-                continue
+        for candidate in candidates:
+            cmeta = meta[id(candidate)]
             # One visible row represents one playback generation only.
-            if _node_client_log_generation_epoch(candidate) > 0:
+            if cmeta['gen'] > 0:
                 continue
-            message = str(candidate.get('message') or '').strip().lower()
-            if message == 'playback session started' or 'failed' in message or 'denied' in message or 'unavailable' in message:
+            if playback_ip and cmeta['ip'] and cmeta['ip'] != playback_ip:
                 continue
-            candidate_user = _node_client_log_identity_user(candidate).casefold()
-            candidate_ip = _node_client_log_identity_ip(candidate)
-            if playback_user and candidate_user != playback_user:
-                continue
-            if playback_ip and candidate_ip and candidate_ip != playback_ip:
-                continue
-            candidate_epoch = _node_client_log_event_epoch(candidate)
+            candidate_epoch = cmeta['event']
             if playback_epoch > 0 and candidate_epoch > 0:
                 delta = playback_epoch - candidate_epoch
                 direction_penalty = 0 if delta >= 0 else 1
@@ -15502,6 +15540,7 @@ def _node_fold_playback_session_rows(items: list[dict[str, Any]]) -> list[dict[s
             else:
                 direction_penalty = 0
                 distance = 0.0
+            message = str(candidate.get('message') or '').strip().lower()
             preference = 0 if message in preferred_messages else 1
             score = (preference, direction_penalty, distance)
             if best_score is None or score < best_score:
@@ -15515,6 +15554,9 @@ def _node_fold_playback_session_rows(items: list[dict[str, Any]]) -> list[dict[s
         best['_duration_session_id'] = sid
         best['_duration_generation_first_epoch'] = generation_first
         best['_duration_attach_distance'] = float(best_score[2] if best_score else 0.0)
+        # The helpers read the attached keys first; keep meta in lockstep.
+        meta[id(best)]['sid'] = sid
+        meta[id(best)]['gen'] = generation_first
 
     # STREAMFORGE_NODE_CLIENT_LOG_FOLD_SUCCESS_SID_V1075:
     # The Client-log UI is session-oriented, not request-oriented. Xtream apps
@@ -15538,36 +15580,39 @@ def _node_fold_playback_session_rows(items: list[dict[str, Any]]) -> list[dict[s
         if message not in success_messages:
             passthrough.append(item)
             continue
-        sid = _node_client_log_session_id(item)
+        sid = meta[id(item)]['sid']
         if not sid:
             passthrough.append(item)
             continue
         sid_groups.setdefault(sid, []).append(item)
 
     for sid, rows in sid_groups.items():
-        rows.sort(key=_node_client_log_event_epoch)
+        rows.sort(key=lambda row: meta[id(row)]['event'])
         clusters: list[list[dict[str, Any]]] = []
         for row in rows:
-            event_epoch = _node_client_log_event_epoch(row)
+            event_epoch = meta[id(row)]['event']
             if not clusters:
                 clusters.append([row])
                 continue
-            previous_epoch = _node_client_log_event_epoch(clusters[-1][-1])
+            previous_epoch = meta[id(clusters[-1][-1])]['event']
             if event_epoch > 0 and previous_epoch > 0 and event_epoch - previous_epoch > reset_seconds:
                 clusters.append([row])
             else:
                 clusters[-1].append(row)
         for cluster in clusters:
             canonical = cluster[0]
-            bound = next((row for row in cluster if _node_client_log_generation_epoch(row) > 0), None)
+            bound = next((row for row in cluster if meta[id(row)]['gen'] > 0), None)
             if bound is not None:
+                bound_gen = meta[id(bound)]['gen']
                 canonical['_duration_session_id'] = sid
-                canonical['_duration_generation_first_epoch'] = _node_client_log_generation_epoch(bound)
+                canonical['_duration_generation_first_epoch'] = bound_gen
                 if '_duration_attach_distance' in bound:
                     canonical['_duration_attach_distance'] = bound['_duration_attach_distance']
+                meta[id(canonical)]['sid'] = sid
+                meta[id(canonical)]['gen'] = bound_gen
             passthrough.append(canonical)
 
-    passthrough.sort(key=_node_client_log_event_epoch, reverse=True)
+    passthrough.sort(key=lambda row: meta[id(row)]['event'], reverse=True)
     return passthrough
 
 def _node_duration_label(seconds: object, online: bool = False) -> str:
