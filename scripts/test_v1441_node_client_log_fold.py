@@ -185,6 +185,45 @@ def test_perf() -> None:
     print(f"       (fold of 10000 rows: {elapsed:.2f}s)")
 
 
+def synth_mixed_ring() -> list[dict]:
+    """Production-shaped CNBOX ring (logs page 2026-12-31): 99,228 activity/
+    system rows + 98 client rows.  The client-row session helpers (4 regex +
+    json per row) must not run over the non-client bulk — that regression made
+    the Client log page take ~2s more than the Activity page on the node."""
+    messages = [
+        ("channel started", "key=sf-{n}; pid={p}; ffmpeg=-re -i rtsp://cam/stream"),
+        ("channel stopped", "key=sf-{n}; reason=user_request"),
+        ("health ok", ""),
+    ]
+    rows: list[dict] = []
+    base = 1_700_000_000.0
+    for i in range(99_228):
+        msg, det = messages[i % len(messages)]
+        details = det.format(n=i % 130, p=i)
+        if i % 97 == 0:
+            details = (details + "; blob=" + "x" * 4000)[:8000]
+        rows.append({
+            "time": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(base + i)),
+            "scope": "activity" if i % 3 else "system", "level": "info",
+            "channel": "sf-%d" % (i % 130), "user": "",
+            "message": msg, "details": details,
+        })
+    rows.extend(r for r in synth_rows(98) if r["scope"] == "client")
+    return rows
+
+
+def test_perf_mixed_ring() -> None:
+    rows = synth_mixed_ring()
+    started = time.perf_counter()
+    out = app._node_fold_playback_session_rows(rows)
+    elapsed = time.perf_counter() - started
+    check("perf production-shaped 100k ring folds under 0.7s", elapsed < 0.7,
+          f"took {elapsed:.2f}s (output {len(out)} rows)")
+    check("mixed ring keeps the non-client bulk", len(out) > 99_000,
+          f"output {len(out)} rows")
+    print(f"       (mixed-ring fold: {elapsed:.2f}s)")
+
+
 def test_marker() -> None:
     source = (ROOT / "node_agent" / "app.py").read_text(encoding="utf-8")
     check("STREAMFORGE_NODE_CLIENT_LOG_FOLD_FAST_V1441 marker present",
@@ -194,6 +233,7 @@ def test_marker() -> None:
 def main() -> None:
     test_characterization()
     test_perf()
+    test_perf_mixed_ring()
     test_marker()
     if failures:
         print(f"FAIL: v14.41 node client log fold — {len(failures)} failure(s)")

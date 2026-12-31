@@ -15461,15 +15461,23 @@ def _node_fold_playback_session_rows(items: list[dict[str, Any]]) -> list[dict[s
     # Per-row helper cache.  The helpers are pure functions of the row, except
     # that they prefer the _duration_* keys stage C/D attach; meta is updated
     # in lockstep on every attachment so later reads match a fresh helper call.
+    # STREAMFORGE_NODE_CLIENT_LOG_FOLD_META_CLIENT_ONLY_V1442: only Client rows
+    # can be playback/candidate rows, and the final sort reads only 'event'.
+    # Running the four regex/json session helpers over the ~99k-row non-client
+    # bulk cost ~1.15s per load on production-shaped data (Client log page ~2s
+    # slower than Activity); non-client rows now carry the sort key alone.
     meta: dict[int, dict[str, Any]] = {}
     for item in copied:
-        meta[id(item)] = {
-            'sid': _node_client_log_session_id(item),
-            'gen': _node_client_log_generation_epoch(item),
-            'user': _node_client_log_identity_user(item).casefold(),
-            'ip': _node_client_log_identity_ip(item),
-            'event': _node_client_log_event_epoch(item),
-        }
+        if str(item.get('scope') or '').strip().lower() == 'client':
+            meta[id(item)] = {
+                'sid': _node_client_log_session_id(item),
+                'gen': _node_client_log_generation_epoch(item),
+                'user': _node_client_log_identity_user(item).casefold(),
+                'ip': _node_client_log_identity_ip(item),
+                'event': _node_client_log_event_epoch(item),
+            }
+        else:
+            meta[id(item)] = {'event': _node_client_log_event_epoch(item)}
 
     preferred_messages = {
         'xtream client login', 'client playlist requested', 'web player login',
