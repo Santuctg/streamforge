@@ -52,7 +52,7 @@
         </tr>
         <tr class="node-update-advanced-row" data-advanced-panel data-node-id="{{ node.id }}" hidden>
           <td colspan="8">
-            <div class="node-update-advanced-grid">
+            <div class="node-update-advanced-grid" data-advanced-grid>
               <section class="node-update-advanced-card">
                 <div><h3>Automatic update</h3><p>Update only this Node using the normal API updater. Saved SSH fallback remains available automatically when required.</p></div>
                 <form method="post" action="/nodes/{{ node.id }}/update/api" data-node-inline-update-trigger onsubmit="return confirm('Update this Node now?')">
@@ -87,9 +87,10 @@
       </tbody>
     </table>
   </div>
+  <div class="node-update-mobile-panel-slot" data-mobile-panel-slot hidden></div>
 </section>
 <style>
-.node-update-bulk-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:14px 14px 16px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,.018)}.node-update-bulk-selection{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.node-update-bulk-actions{display:flex;align-items:center;gap:10px;margin-left:auto}.node-update-bulk-toolbar .check{margin:0}.node-update-bulk-toolbar .button{margin:0}.node-update-selected-count{color:var(--muted)}.node-update-selected-count b{color:var(--text)}.node-update-table small{display:inline-block;margin-top:4px}.node-update-table .node-update-progress{height:8px;margin:2px 0 4px}.node-update-table .node-update-error{margin-top:5px;font-size:12px}.node-update-table td{vertical-align:middle}.node-update-advanced-row>td{padding:12px 16px 16px;border-top:0}.node-update-advanced-grid{display:grid;grid-template-columns:minmax(260px,.8fr) minmax(520px,1.4fr);gap:14px;padding:14px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,.018)}.node-update-advanced-card{display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--border);border-radius:9px;background:var(--panel-soft,rgba(255,255,255,.02))}.node-update-advanced-card h3{margin:0 0 5px}.node-update-advanced-card p{margin:0;color:var(--muted);font-size:13px}.node-update-inline-ssh{margin:0}.node-update-live-log-card{grid-column:1/-1}.node-update-inline-log{margin:0;min-height:120px;max-height:280px;overflow:auto;padding:12px;border:1px solid var(--border);border-radius:8px;background:rgba(0,0,0,.24);font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;white-space:pre-wrap;word-break:break-word;color:var(--text)}@media(max-width:1100px){.node-update-advanced-grid{grid-template-columns:1fr}}@media(max-width:760px){.node-update-bulk-toolbar{margin:12px 10px 14px;padding:12px}.node-update-bulk-selection{width:100%;justify-content:space-between}.node-update-bulk-actions{width:100%;margin-left:0}.node-update-bulk-actions .button{width:100%}.node-update-table{min-width:980px}.node-update-advanced-grid{min-width:940px}}/* STREAMFORGE_NODE_UPDATE_MOBILE_V1445: keep this table a scroll table on phones — the global <=700px table-to-card rule (section.panel:not(...) .table-wrap table) converts it into label-less stacked rows because its tds carry no data-label. Same re-assert pattern Channels and log-table use. */
+.node-update-bulk-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:14px 14px 16px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,.018)}.node-update-bulk-selection{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.node-update-bulk-actions{display:flex;align-items:center;gap:10px;margin-left:auto}.node-update-bulk-toolbar .check{margin:0}.node-update-bulk-toolbar .button{margin:0}.node-update-selected-count{color:var(--muted)}.node-update-selected-count b{color:var(--text)}.node-update-table small{display:inline-block;margin-top:4px}.node-update-table .node-update-progress{height:8px;margin:2px 0 4px}.node-update-table .node-update-error{margin-top:5px;font-size:12px}.node-update-table td{vertical-align:middle}.node-update-advanced-row>td{padding:12px 16px 16px;border-top:0}.node-update-advanced-grid{display:grid;grid-template-columns:minmax(260px,.8fr) minmax(520px,1.4fr);gap:14px;padding:14px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,.018)}.node-update-advanced-card{display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--border);border-radius:9px;background:var(--panel-soft,rgba(255,255,255,.02))}.node-update-advanced-card h3{margin:0 0 5px}.node-update-advanced-card p{margin:0;color:var(--muted);font-size:13px}.node-update-inline-ssh{margin:0}.node-update-live-log-card{grid-column:1/-1}.node-update-inline-log{margin:0;min-height:120px;max-height:280px;overflow:auto;padding:12px;border:1px solid var(--border);border-radius:8px;background:rgba(0,0,0,.24);font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;white-space:pre-wrap;word-break:break-word;color:var(--text)}@media(max-width:1100px){.node-update-advanced-grid{grid-template-columns:1fr}}@media(max-width:760px){.node-update-bulk-toolbar{margin:12px 10px 14px;padding:12px}.node-update-bulk-selection{width:100%;justify-content:space-between}.node-update-bulk-actions{width:100%;margin-left:0}.node-update-bulk-actions .button{width:100%}.node-update-table{min-width:980px}.node-update-table tbody tr.node-update-advanced-row{display:none!important}.node-update-mobile-panel-slot{display:block;margin:0 14px 16px}.node-update-mobile-panel-slot .node-update-advanced-grid{min-width:0;grid-template-columns:1fr}.node-update-mobile-panel-slot .node-update-advanced-card{padding:12px}.node-update-mobile-panel-slot .node-update-inline-ssh input{width:100%}}/* STREAMFORGE_NODE_UPDATE_MOBILE_V1445: keep this table a scroll table on phones — the global <=700px table-to-card rule (section.panel:not(...) .table-wrap table) converts it into label-less stacked rows because its tds carry no data-label. Same re-assert pattern Channels and log-table use. */
 @media (max-width:700px){
   .node-update-table{display:table!important;width:980px!important;min-width:980px!important;max-width:none!important;border-collapse:collapse!important}
   .node-update-table thead{display:table-header-group!important}
@@ -124,19 +125,36 @@
 
   const rows = Array.from(root.querySelectorAll('[data-update-row]'));
   const advancedPanels = new Map(Array.from(root.querySelectorAll('[data-advanced-panel]')).map(panel => [panel.dataset.nodeId, panel]));
+  const advancedGrids = new Map(Array.from(root.querySelectorAll('[data-advanced-grid]')).map(grid => [grid.closest('[data-advanced-panel]').dataset.nodeId, grid]));
+  const slot = root.querySelector('[data-mobile-panel-slot]');
+  const mobileQuery = window.matchMedia('(max-width:760px)');
   const lastLogs = new Map();
   const setAdvanced = (row, open) => {
     const panel = advancedPanels.get(row.dataset.nodeId);
+    const grid = advancedGrids.get(row.dataset.nodeId);
     const toggle = row.querySelector('[data-advanced-toggle]');
-    if (!panel || !toggle) return;
+    if (!panel || !grid || !toggle) return;
+    const mobile = mobileQuery.matches;
+    if (open && mobile) {
+      // Accordion on mobile only: the slot holds one panel at a time.
+      rows.forEach(other => { if (other !== row && other.querySelector('[data-advanced-toggle]')?.getAttribute('aria-expanded') === 'true') setAdvanced(other, false); });
+    }
     panel.hidden = !open;
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    const home = panel.querySelector('td');
+    if (open && !mobile && grid.parentElement !== home) home.appendChild(grid);
+    if ((!open || !mobile) && grid.parentElement === slot) { home.appendChild(grid); slot.hidden = slot.children.length === 0; }
+    if (open && mobile) {
+      if (grid.parentElement !== slot) slot.appendChild(grid);
+      slot.hidden = false;
+      grid.scrollIntoView({block:'nearest'});
+    }
     if (open) {
-      const hostInput = panel.querySelector('[data-ssh-host]');
+      const hostInput = grid.querySelector('[data-ssh-host]');
       if (hostInput && !hostInput.value.trim()) {
         try { hostInput.value = new URL(row.dataset.apiUrl || '').hostname || ''; } catch (_) {}
       }
-      const logNode = panel.querySelector('[data-update-log]');
+      const logNode = grid.querySelector('[data-update-log]');
       if (logNode) logNode.scrollTop = logNode.scrollHeight;
     }
   };
@@ -149,6 +167,11 @@
     const row = rows.find(item => item.dataset.nodeId === requestedNode);
     if (row) { setAdvanced(row, true); row.scrollIntoView({block:'center'}); }
   }
+  // Re-home an open panel when the viewport crosses the mobile breakpoint
+  // (rotate/resize): setAdvanced moves the grid to whichever side is correct.
+  mobileQuery.addEventListener('change', () => {
+    rows.forEach(row => { const toggle = row.querySelector('[data-advanced-toggle]'); if (toggle?.getAttribute('aria-expanded') === 'true') setAdvanced(row, true); });
+  });
 
   const renderRow = (row, data) => {
     const state = String(data.state || 'idle');
@@ -168,16 +191,16 @@
     error.hidden = !data.error;
     if (currentVersion && data.current_version) currentVersion.textContent = String(data.current_version);
     const busy = ['queued','running'].includes(state);
-    const panel = advancedPanels.get(row.dataset.nodeId);
-    panel?.querySelectorAll('[data-node-inline-update-trigger] button').forEach(button => { button.disabled = busy; });
-    const logNode = panel?.querySelector('[data-update-log]');
+    const toggle = row.querySelector('[data-advanced-toggle]');
+    advancedGrids.get(row.dataset.nodeId)?.querySelectorAll('[data-node-inline-update-trigger] button').forEach(button => { button.disabled = busy; });
+    const logNode = advancedGrids.get(row.dataset.nodeId)?.querySelector('[data-update-log]');
     const logs = Array.isArray(data.logs) ? data.logs : [];
     const logText = logs.length ? logs.join('\n') : 'Waiting for an update job…';
     const lastLog = lastLogs.get(row.dataset.nodeId) || '';
     if (logNode && logText !== lastLog) {
       const shouldFollow = logNode.scrollTop + logNode.clientHeight >= logNode.scrollHeight - 25;
       logNode.textContent = logText;
-      if (shouldFollow || panel?.hidden) logNode.scrollTop = logNode.scrollHeight;
+      if (shouldFollow || toggle?.getAttribute('aria-expanded') !== 'true') logNode.scrollTop = logNode.scrollHeight;
       lastLogs.set(row.dataset.nodeId, logText);
     }
   };

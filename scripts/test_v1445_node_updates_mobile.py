@@ -55,6 +55,32 @@ for marker in (
 ):
     require(marker in template, f"{marker} missing")
 
+# Task 2: mobile Advanced slot (A2) — the panel moves full-width below the
+# table on phones; the grid keeps its identity so polling still finds it.
+require("data-mobile-panel-slot" in template, "mobile panel slot missing")
+require(template.count("data-mobile-panel-slot") >= 2, "slot must be referenced in markup and JS")
+require("data-advanced-grid" in template, "advanced grid data attribute missing")
+require("matchMedia('(max-width:760px)')" in template, "mobile matchMedia check missing")
+require("advancedGrids" in template, "grid map missing")
+require(
+    re.search(r"closeOtherRows|others\.forEach|forEach\(.*setAdvanced\(other", template)
+    is not None,
+    "mobile accordion (close other panels) missing",
+)
+require(
+    re.search(r"mobileQuery\.addEventListener\('change'|matchMedia\(.*\)\.addEventListener", template)
+    is not None,
+    "resize/rotate re-home listener missing",
+)
+require(
+    re.search(
+        r"advancedGrids\.get\([^)]+\)\?\.querySelectorAll\('\[data-node-inline-update-trigger\] button'\)",
+        template,
+    )
+    is not None,
+    "inline-update buttons must be queried via the grid map",
+)
+
 if errors:
     for error in errors:
         print(f"FAIL: {error}")
