@@ -149,14 +149,16 @@ def build_input_args(target: str | Path, *, realtime_hls: bool = False, youtube_
         if custom_lines:
             args += ["-headers", "\r\n".join(custom_lines) + "\r\n"]
 
-    if scheme == "rtsp":
+    if scheme in {"rtsp", "rtsps"}:
         # STREAMFORGE_V1443_RTSP_TCP_INPUT_V1: FFmpeg's default RTSP transport
         # is UDP, which silently drops packets on lossy paths (measured 22
         # decode errors/30s over UDP vs 0 over TCP from Main to 192.168.8.6).
         # In copy mode the damaged H.264 reaches players and strict hardware
         # decoders crash, so viewers see pause-play loops. Read over TCP
         # (retransmission) unless the source opts out with the IPTV suffix
-        # ``|transport=udp``; anything else falls back to TCP.
+        # ``|transport=udp``; anything else falls back to TCP. rtsps:// wraps
+        # only the control channel in TLS — media still rides the same RTSP
+        # lower transport, so it gets the same treatment.
         transport = str(supplied_headers.pop("transport", "")).strip().lower() or "tcp"
         if transport not in {"tcp", "udp"}:
             transport = "tcp"

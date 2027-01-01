@@ -45,7 +45,15 @@ def check_rtsp_defaults_to_tcp() -> None:
     assert args[-1] == "rtsp://192.168.8.6/2", args
 
 
-def test_rtsp_explicit_udp_opt_out() -> None:
+def check_rtsps_defaults_to_tcp() -> None:
+    # rtsps:// is also an RTSP input (TLS control channel; media still rides
+    # the same RTSP lower transport, so the UDP-loss exposure is identical).
+    args = io.build_input_args("rtsps://cam/1")
+    assert args[:3] == ["-rtsp_transport", "tcp", "-i"], args
+    assert args[-1] == "rtsps://cam/1", args
+
+
+def check_rtsp_explicit_udp_opt_out() -> None:
     args = io.build_input_args("rtsp://cam/1|transport=udp")
     assert args[:3] == ["-rtsp_transport", "udp", "-i"], args
     assert args[-1] == "rtsp://cam/1", args
@@ -73,10 +81,11 @@ def check_bad_transport_falls_back_to_tcp() -> None:
 
 def main() -> None:
     check_rtsp_defaults_to_tcp()
-    test_rtsp_explicit_udp_opt_out()
+    check_rtsps_defaults_to_tcp()
+    check_rtsp_explicit_udp_opt_out()
     check_non_rtsp_untouched()
     check_bad_transport_falls_back_to_tcp()
-    print("PASS: v14.43 RTSP inputs read over TCP (udp opt-out, others untouched)")
+    print("PASS: v14.43 RTSP inputs read over TCP (rtsps, udp opt-out, others untouched)")
 
 
 if __name__ == "__main__":
