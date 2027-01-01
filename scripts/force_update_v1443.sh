@@ -1135,6 +1135,15 @@ if [[ "$LOCAL_ACTION" == update && "$TEST" != 1 ]]; then
   systemctl try-restart streamforge-node.service || true
   systemctl try-restart streamforge-node-public.service || true
 fi
+# STREAMFORGE_V1444_SUPERVISOR_OPTIN_RESTART: the V1416 policy keeps the
+# channel supervisor out of ordinary deploys so running channels never
+# respawn, but a release that changes origin command lines (v14.43 added
+# -rtsp_transport tcp) only reaches channels spawned after a supervisor
+# restart. Deploy such releases with STREAMFORGE_RESTART_SUPERVISOR=1.
+if [[ "${STREAMFORGE_RESTART_SUPERVISOR:-0}" == 1 && "$TEST" != 1 ]]; then
+  log "STREAMFORGE_RESTART_SUPERVISOR=1: restarting the channel supervisor (all Main channels respawn)"
+  systemctl try-restart streamforge-channel-supervisor || true
+fi
 ROLLBACK=0
 trap - ERR
 log "SUCCESS: Main v14.38 installed; one Workers chart per surface with per-PID active-request lines (12 PID cap), Busy/Alive totals, click-toggle series legend and null-safe 10-row tooltip."

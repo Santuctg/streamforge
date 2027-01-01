@@ -1227,6 +1227,61 @@ class StreamManager:
         pending_out_time_us: int | None = None
         last_output_counter: int | None = None
         size_samples: deque[tuple[float, int]] = deque(maxlen=20)
+        samples_lock = threading.Lock()
+        stop_sampler = threading.Event()
+
+        def record_sample(now: float, counter: int) -> int | None:
+            """Append (time, counter) and return the rolling bitrate in kbps."""
+            with samples_lock:
+                if size_samples and counter < size_samples[-1][1]:
+                    size_samples.clear()
+                size_samples.append((now, counter))
+                # Roughly 12 seconds smooths HLS segment write bursts while
+                # still reacting quickly to bitrate changes.
+                while len(size_samples) > 2 and now - size_samples[0][0] > 12.0:
+                    size_samples.popleft()
+                if len(size_samples) < 2:
+                    return None
+                first_time, first_size = size_samples[0]
+                elapsed = now - first_time
+                byte_delta = counter - first_size
+                if elapsed < 0.5 or byte_delta < 0:
+                    return None
+                return max(0, int(round((byte_delta * 8) / (elapsed * 1000))))
+
+        def sample_output() -> None:
+            counter = last_output_counter
+            if counter is None:
+                return
+            now = time.monotonic()
+            bitrate = record_sample(now, counter)
+            if bitrate is None:
+                return
+            with self._lock:
+                metrics = self._live_metrics.get(channel_id)
+                if metrics is None:
+                    return
+                metrics["bitrate_kbps"] = float(bitrate)
+                metrics["updated_monotonic"] = now
+
+        def sampler() -> None:
+            # STREAMFORGE_V1444_PROGRESS_IDLE_SAMPLING: FFmpeg only prints
+            # progress while it writes frames, so a bursty output went silent
+            # between bursts and the window kept the burst-instantaneous rate
+            # (measured ~10x on T Sports: 144,043 vs 14,516 kbps). Sample the
+            # last known counter on a wall-clock cadence so idle gaps enter
+            # the window; stop as soon as the process exits or the reader
+            # above finishes so a recycled channel id cannot be overwritten.
+            while not stop_sampler.wait(1.0):
+                if process.poll() is not None:
+                    return
+                sample_output()
+
+        threading.Thread(
+            target=sampler,
+            daemon=True,
+            name=f"streamforge-progress-sampler-{channel_id}",
+        ).start()
 
         for raw in process.stdout:
             line = raw.strip()
@@ -1283,19 +1338,7 @@ class StreamManager:
                 if last_output_counter is not None and output_counter - last_output_counter >= 4096:
                     output_activity = True
                 last_output_counter = output_counter
-                if size_samples and output_counter < size_samples[-1][1]:
-                    size_samples.clear()
-                size_samples.append((now, output_counter))
-                # Roughly 12 seconds smooths HLS segment write bursts while
-                # still reacting quickly to bitrate changes.
-                while len(size_samples) > 2 and now - size_samples[0][0] > 12.0:
-                    size_samples.popleft()
-                if len(size_samples) >= 2:
-                    first_time, first_size = size_samples[0]
-                    elapsed = now - first_time
-                    byte_delta = output_counter - first_size
-                    if elapsed >= 0.5 and byte_delta >= 0:
-                        calculated_bitrate = max(0, int(round((byte_delta * 8) / (elapsed * 1000))))
+                calculated_bitrate = record_sample(now, output_counter)
 
             sample_bitrate = calculated_bitrate
             if (sample_bitrate is None or sample_bitrate <= 0) and pending_bitrate is not None:
@@ -1379,6 +1422,8 @@ class StreamManager:
             pending_speed = None
             pending_fps = None
             pending_out_time_us = None
+
+        stop_sampler.set()
 
     def _read_errors(self, channel_id: int, process: subprocess.Popen[str]) -> None:
         if not process.stderr:
