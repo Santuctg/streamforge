@@ -1,3 +1,9 @@
+## 14.45 - 2027-01-02
+
+- **Node Updates page becomes phone-friendly** — below 700px the global table-to-card rule turned `.node-update-table` into label-less stacked rows (its `td`s carry no `data-label`), making the update list unusable on mobile. A re-assert block (`STREAMFORGE_NODE_UPDATE_MOBILE_V1445`) keeps it a single-swipe scroll table with a visible header — the same pattern Channels and log-table already use — and long node URLs ellipsize in place. Desktop unchanged.
+- **Advanced panel opens full-width below the table on mobile** — the SSH-recovery grid moves into a full-width slot after the table (accordion: one panel at a time) and re-homes on resize/rotate via a `matchMedia` listener; bulk toolbar, polling and forms unchanged.
+- `app/templates/node_updates.html` now ships in the updater `FILES` (the staged ship list never carried it; earlier releases copied the page inline) and the package gates on the marker. Node Agent blob unchanged (`691c81417a10925a099e9639c5b73a0b1a28a101`).
+
 ## 14.44 - 2027-01-01
 
 - **Bitrate metric stops overreading bursty outputs** — FFmpeg prints progress only while it writes frames, so a bursty output (HLS consumer bursts) went silent between bursts and the rolling window held only burst timestamps: the panel displayed the burst-instantaneous rate (T Sports measured 144,043 kbps displayed vs 14,516 kbps true; 112,654 kbps reproduced during a 4-second idle). `StreamManager._read_progress` now records the last known output counter on a 1-second wall-clock cadence via a daemon sampler thread (`STREAMFORGE_V1444_PROGRESS_IDLE_SAMPLING`), so idle gaps enter the 12-second window and the panel shows the rolling average; metrics stay fresh during silent gaps and the sampler stops with the process (no stale writes into a recycled channel id).
